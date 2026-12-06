@@ -1,0 +1,30 @@
+#include <winver.h>
+
+/* Mirrors the real nfextlag.sys version resource (ExitLag compares FileVersion 1.7.1.6). */
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION 1,7,1,6
+PRODUCTVERSION 10,0,10011,16384
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DRV
+FILESUBTYPE VFT2_DRV_SYSTEM
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Windows (R) Win 7 DDK provider"
+            VALUE "FileDescription", "NetFilter SDK WFP Driver - ext8"
+            VALUE "FileVersion", "1.7.1.6"
+            VALUE "InternalName", "netfilter2.sys"
+            VALUE "OriginalFilename", "netfilter2.sys"
+            VALUE "ProductName", "Windows (R) Win 7 DDK driver"
+            VALUE "ProductVersion", "10.0.10011.16384"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

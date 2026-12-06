@@ -1,0 +1,3 @@
+# scripts source scripts/common.sh relative to their own directory
+source-path=SCRIPTDIR
+external-sources=true

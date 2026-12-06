@@ -1,0 +1,8 @@
+{
+  "poe2": {
+    "name": "Path of Exile 2",
+    "exe": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Path of Exile 2\\PathOfExileSteam.exe",
+    "tcp": "13000-13400, 21200-21400",
+    "source": "ExitLag app #2575, rules in docs/versions/5.24.0.md"
+  }
+}

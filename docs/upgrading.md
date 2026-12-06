@@ -1,0 +1,55 @@
+# Upgrading to a new ExitLag build
+
+Run these steps in order whenever the installer in `vendor/` is newer than the newest
+`docs/versions/*.md`, or ExitLag logs a different `Version:` line. Each step ends on its completion
+criterion; the next step assumes it holds. Background for every step: `docs/internals.md`;
+techniques for steps 5–6: `docs/reverse-engineering.md`.
+
+Record findings in a new `docs/versions/<version>.md` as you go, structured like the previous one.
+
+1. **Install.** The user places `SetupExitLag-<version>-x64.exe` in `vendor/` (it is downloaded from
+   their account). Stop ExitLag (`./launch.sh --kill`). Move the old `vendor/original/` aside
+   (`vendor/original-<old version>/`) so the install backs up the new build's originals. Then
+   `./install.sh`: it installs, and `shim/apply.sh` backs up `C:\exitlag\nfapi.dll` and
+   `windows\system32\drivers\nfextlag.sys` to `vendor/original/` before putting the current shim
+   in place.
+   *Done when* it reports "install OK" and `vendor/original/` holds the new originals.
+
+2. **Compare the originals.** Compare their version resources (`scripts/repy scripts/peinfo.py
+   vendor/original/<file>`) with `shim/nfapi/nfapi.rc`, `shim/nfextlag-stub/driver.rc` and
+   `nf_getExtensionsVersion()` in `shim/nfapi/nfapi.c`, and update the shim to match.
+   *Done when* all three agree with the new originals.
+
+3. **Rebuild the shim.** `shim/build.sh --update-def && shim/apply.sh`. `--update-def` regenerates
+   `shim/nfapi/nfapi.def` from the new ExitLag.exe's imports; a function `nfapi.c` lacks fails the
+   build. Implement it in `shim/nfapi/nfapi.c` following the SDK semantics, logged like its
+   neighbours. Commit the regenerated `nfapi.def`: fresh clones build from it.
+   *Done when* the build passes and `apply.sh` reports "shims installed".
+
+4. **Start.** `scripts/headless.sh start`.
+   *Done when* it prints "ready" and `state/home/client.log` contains `Nfsdk driver version`,
+   `Nfsdk started` and `App status: running`, with no `Nfsdk bad driver version`. If it times out,
+   read `client.log` from the end backwards for the first error and fix that.
+
+5. **Relay check.** `python3 -I redirector/selftest.py`.
+   *Done when* the redirector logs `via exitlag`, the response is `HTTP/1.1 200 OK`, and `client.log`
+   has no `Closing zombie connection`. A `pass` means the decision path changed: walk
+   `docs/internals.md` "How ExitLag decides" against the new build until the shown app is
+   `Path of Exile 2` and the action is `proxify`.
+
+6. **Re-map addresses.** `python3 -I scripts/shimctl.py hook` answers `err unknown ExitLag build`
+   on a new build. For every row of the previous version's address table, find its anchor in the new
+   exe (`scripts/xref.py`, `scripts/disasm.py`), confirm the code shape matches, and record the new
+   RVA. Add a `k_builds` row (TimeDateStamp + SizeOfImage from `scripts/repy scripts/peinfo.py`) with the two call
+   sites, rebuild, restart.
+   *Done when* `hook` answers `ok <version>`, and after one selftest run the shim log shows the PoE2
+   rule dump with no unreadable entries.
+
+7. **Rules.** Compare the dumped rules of every game in `redirector/games.json` with the previous
+   version's table.
+   *Done when* each game's `tcp` covers its proxify rules' ports (updated if they changed), and the
+   new version doc lists the rules.
+
+8. **Game.** `scripts/headless.sh stop`; the user runs `./launch.sh` and plays.
+   *Done when* the user confirms several minutes of play with connections `via exitlag` and no
+   disconnects. Set the new version doc's status line accordingly.

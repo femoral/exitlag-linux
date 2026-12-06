@@ -1,0 +1,60 @@
+# Reverse-engineering ExitLag: what works
+
+Ordered by cost; reach for the cheaper one first.
+
+## 1. Read `client.log`
+
+`state/home/client.log` is ExitLag's complete debug log (Debug level, every subsystem, rewritten on
+each start). Most questions ("is it waiting?", "what did it decide?", "why did it close?") are
+answered there. The console log (`state/logs/`) is a filtered subset. Redact the account e-mail
+before quoting from it.
+
+## 2. Strings → code
+
+- `vendor/exitlag.strings` is a string dump of ExitLag.exe (regenerate per build:
+  `strings -n 4 <exe>` plus `strings -n 4 -e l <exe>` for UTF-16): grep it to find the exact text, e.g. a
+  log format string such as `Closing zombie connection: %1%:%2% -> %3%:%4%`.
+- `scripts/repy scripts/xref.py <exe> "<exact string>"` lists every instruction with a RIP-relative
+  operand pointing at it. That includes MSVC's `movups`/`movsd` copies of short literals into a
+  `std::string`, which plain `lea` searches miss.
+- `scripts/repy scripts/disasm.py <exe> <rva> [before] [after]` disassembles with strings, imports and
+  exports annotated. Grep its output for `call|str|IMPORT|ret|cmp|test` to see the shape of a
+  function.
+- Low RVAs (< 0x50000) are incremental-link `jmp` thunks: `disasm.py <exe> <rva> 0 5` gives the
+  real target.
+- Vtable entries: `nf_init` logs the handler's vtable as `exe+0x…` offsets in the console log.
+
+## 3. Look inside the running process (shim debug commands)
+
+The shim runs inside ExitLag.exe, so it can observe ExitLag from the inside. Commands go through
+`python3 -I scripts/shimctl.py …` while ExitLag runs (`scripts/headless.sh start`):
+
+- `memscan <text>`: ASCII (case-insensitive) or UTF-16 hits in readable memory, with context. Use
+  it for data that only exists at runtime (the app catalog, process names).
+- `memdump <hexaddr> <len>`: raw bytes, e.g. around a `memscan` hit.
+- `hook`: redirects the matcher's two call sites (find apps by name, route builder) to logging
+  wrappers. They log the app count per connection, the route result, and the first time per app its
+  full rule list (structure offsets in `docs/versions/<version>.md`). Requires a `k_builds` entry
+  for the running build.
+- `spawn <windows path>`: copies `standin.exe` to that path and starts it, giving ExitLag a real
+  process with a game's path. Not needed by the current matching, kept for experiments.
+- `tcp_connect` with made-up tuples tests the decision path without the redirector: ExitLag logs its
+  verdict (`[TCP] … -> proxify|pass`).
+
+To add a hook: `hook_call(rva_of_call_instruction, wrapper)` in `shim/nfapi/nfapi.c` patches a
+`call rel32` through a trampoline near the exe. The wrapper must mirror the callee's signature
+exactly (x64 MSVC: rcx, rdx, r8, r9, then stack). MSVC `std::string`/`std::wstring`: 16-byte inline
+buffer or pointer, then size, then capacity (`msvc_str`).
+
+## 4. Drive the UI
+
+`scripts/headless.sh start | shot | click | type | key | stop` runs ExitLag on a private virtual
+display. Screenshot first, then click by window coordinates. Identical screenshots seconds apart
+mean the renderer froze, not the app (`docs/internals.md`, "Running under Wine").
+
+## Dead ends (already tried)
+
+- Entering the sandbox's namespaces with `nsenter` (EPERM), and so attaching a host debugger to the
+  running ExitLag. `winedbg` works only when started inside the same sandbox as ExitLag.
+- `innoextract` cannot read Inno Setup 6.7 installers; install under Wine instead (`install.sh`).
+- The app's rules are not in `storage.db`; that only holds user settings.

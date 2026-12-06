@@ -1,0 +1,4 @@
+/state/
+/vendor/
+/shim/build/
+__pycache__/

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Python with pefile + capstone, isolated (-I): from the pinned nixpkgs, or the host's python3 with
+# those modules installed (EXITLAG_DEPS=host, or no nix).
+#   scripts/repy scripts/xref.py <exe> "<string>"
+set -euo pipefail
+source "$(dirname "$0")/common.sh"
+if [[ $DEPS == nix ]]; then
+  py=$(nix build --no-link --print-out-paths --impure --expr \
+    "let p = import (builtins.getFlake \"$NIXPKGS\") {}; in p.python3.withPackages (ps: [ ps.pefile ps.capstone ])")
+  exec "$py/bin/python3" -I "$@"
+fi
+py=$(tool python3 python3)
+"$py" -I -c 'import pefile, capstone' 2>/dev/null ||
+  die "python3 needs the pefile and capstone modules from your distribution (e.g. python3-pefile python3-capstone); -I ignores user site-packages"
+exec "$py" -I "$@"

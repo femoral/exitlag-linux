@@ -1,0 +1,4 @@
+FROM docker.io/library/archlinux:latest
+RUN pacman -Syu --noconfirm wine bubblewrap nftables xorg-server-xvfb xorg-xkbcomp python mingw-w64-gcc \
+      xdotool imagemagick ttf-dejavu procps-ng && pacman -Scc --noconfirm
+RUN useradd -m tester
