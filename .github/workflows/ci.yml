@@ -1,10 +1,12 @@
 name: ci
 
+# Runs untrusted code (pull requests from forks): read-only token, no secrets, no caches, nothing
+# published. Publishing lives in release.yml, which only runs by hand.
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -13,7 +15,9 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: shellcheck
         run: |
           shellcheck -x launch.sh install.sh scripts/common.sh scripts/headless.sh scripts/repy \
@@ -27,12 +31,14 @@ jobs:
   shim:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: MinGW-w64
         run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
       - name: build
         run: EXITLAG_DEPS=host shim/build.sh && (cd shim/build && sha256sum nfapi.dll nfextlag.sys standin.exe | tee SHA256SUMS)
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: shim
           path: shim/build/
@@ -40,30 +46,8 @@ jobs:
   system-install:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Fedora and Debian under systemd (podman)
         run: CONTAINER_ENGINE=podman tests/distro/run.sh system-install
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [lint, shim, system-install]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
-        with:
-          name: shim
-          path: shim/build
-      - name: release tarball (the launcher with the shim prebuilt)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          name=exitlag-linux-${GITHUB_REF_NAME}
-          git archive --prefix="$name/" -o "$name.tar" HEAD
-          tar --transform "s|^|$name/|" -rf "$name.tar" shim/build/nfapi.dll shim/build/nfextlag.sys shim/build/standin.exe shim/build/SHA256SUMS
-          gzip -9 "$name.tar"
-          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes \
-            "$name.tar.gz" "$name.tar.gz.sha256"

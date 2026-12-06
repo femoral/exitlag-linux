@@ -1,0 +1,65 @@
+name: release
+
+# Only by hand (Actions → release → Run workflow, on main), which needs write access to the repo.
+# Builds everything from the checked-out commit; consumes no artifacts or caches from other runs.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Tag to create, e.g. v0.1.0"
+        required: true
+      dry_run:
+        description: "Build the release files only (attached to the run); no tag, no release"
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency: release
+
+jobs:
+  ci:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: check the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: '[[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::version must look like v1.2.3"; exit 1; }'
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
+      - name: build the shim
+        run: EXITLAG_DEPS=host shim/build.sh && (cd shim/build && sha256sum nfapi.dll nfextlag.sys standin.exe > SHA256SUMS)
+      - name: release tarball (the launcher with the shim prebuilt)
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          name=exitlag-linux-$VERSION
+          git archive --prefix="$name/" -o "$name.tar" HEAD
+          tar --transform "s|^|$name/|" -rf "$name.tar" shim/build/nfapi.dll shim/build/nfextlag.sys shim/build/standin.exe shim/build/SHA256SUMS
+          gzip -9n "$name.tar"
+          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+          echo "name=$name" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ${{ env.name }}
+          path: ${{ env.name }}.tar.gz*
+      - name: publish
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes \
+            "$name.tar.gz" "$name.tar.gz.sha256"
