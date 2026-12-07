@@ -39,7 +39,13 @@ The shim runs inside ExitLag.exe, so it can observe ExitLag from the inside. Com
 - `spawn <windows path>`: copies `standin.exe` to that path and starts it, giving ExitLag a real
   process with a game's path. Not needed by the current matching, kept for experiments.
 - `tcp_connect` with made-up tuples tests the decision path without the redirector: ExitLag logs its
-  verdict (`[TCP] … -> proxify|pass`).
+  verdict (`[TCP] … -> proxify|pass`). The remote must be a **public** address (one of the game's
+  servers): private and documentation ranges pass as `<no-app>` before ExitLag looks at the app.
+  Close each test with `tcp_closed <id>`.
+- `memscan "DEFINE {"` finds the catalog's per-app **rule scripts** in memory (UTF-16), for every app,
+  enabled or not: `DEFINE { game: <exe>, …; }` gives the process names, `PASS { remote_port: …; }` /
+  `PROXIFY [TCP|UDP] { remote_port: …; }` the rules. A script does not name its app; when several
+  apps share an exe, enable the one you want and confirm with `hook` + `tcp_connect`.
 
 To add a hook: `hook_call(rva_of_call_instruction, wrapper)` in `shim/nfapi/nfapi.c` patches a
 `call rel32` through a trampoline near the exe. The wrapper must mirror the callee's signature

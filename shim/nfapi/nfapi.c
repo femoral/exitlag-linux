@@ -451,9 +451,14 @@ static void dump_ports(const char *what, unsigned char *rule, int off)
     unsigned char **v = (unsigned char **)(rule + off);
     char line[900];
     int o = 0;
+    if (v[0] && (v[1] < v[0] || !readable(v[0], v[1] - v[0]))) {
+        shimlog("      %s ports: unreadable list %p..%p", what, v[0], v[1]);
+        return;
+    }
     for (unsigned char *e = v[0]; e && e < v[1] && o < 800; e += 0x20) {
         o += snprintf(line + o, sizeof line - o, " %u-%u", *(unsigned short *)e, *(unsigned short *)(e + 2));
         unsigned short **ex = (unsigned short **)(e + 8);
+        if (ex[0] && (ex[1] < ex[0] || !readable(ex[0], (char *)ex[1] - (char *)ex[0]))) continue;
         for (unsigned short *x = ex[0]; x && x < ex[1] && o < 800; x++) o += snprintf(line + o, sizeof line - o, "!%u", *x);
     }
     line[o] = 0;
@@ -465,8 +470,10 @@ static void dump_rules(const char *what, unsigned char *base)
     if (!readable(base, 16)) return;
     unsigned char ***vec = *(unsigned char ****)base;
     if (!readable(vec, 16)) { shimlog("    %s: no rule list", what); return; }
-    shimlog("    %s: %lld rule(s)", what, (long long)(vec[1] - vec[0]));
-    for (unsigned char **r = vec[0]; r < vec[1] && r - vec[0] < 64; r++) {
+    /* a vector of shared_ptr<Rule>: { Rule *, control block * } pairs, so rules are the even entries */
+    shimlog("    %s: %lld rule(s)", what, (long long)(vec[1] - vec[0]) / 2);
+    if (vec[1] < vec[0] || !readable(vec[0], (char *)vec[1] - (char *)vec[0])) return;
+    for (unsigned char **r = vec[0]; r < vec[1] && r - vec[0] < 64; r += 2) {
         unsigned char *rule = *r;
         if (!readable(rule, 0x90)) continue;
         shimlog("    rule %lld: type=%u flags=0x%02x proto=%u flags3=0x%02x ipset=%p list20=%p", (long long)(r - vec[0]),

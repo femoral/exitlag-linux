@@ -247,6 +247,7 @@ ports) and **which process name ExitLag expects** for it. Games already configur
 | Id | Game | TCP ports |
 |---|---|---|
 | `poe2` | Path of Exile 2 | 13000–13400, 21200–21400 |
+| `mabinogi` | Mabinogi | 8000–9000 except 8080, 8443, 8888; 11000–11100 |
 
 ### Choose the games
 

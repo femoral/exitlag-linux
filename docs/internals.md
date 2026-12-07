@@ -58,6 +58,9 @@ uses keep-alive and reads `Content-Length` so it does not depend on this.
 ## How ExitLag decides, per connection
 
 1. **Own traffic:** connections from ExitLag's own pid are ignored.
+   **Non-public remotes** (private and documentation ranges such as 10.0.0.0/8, 192.0.2.0/24,
+   203.0.113.0/24) pass before any app lookup: logged as `<no-app>`, `filteringFlag` 0x12 instead of
+   0x212.
 2. **Process:** `nf_getProcessNameFromKernel(pid)`; the **basename** is used. No running process
    with that pid is needed; the shim answers with the path the redirector reported.
 3. **App:** basename → apps through a map built at proxy start from the app catalog. The catalog is
