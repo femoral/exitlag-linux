@@ -5,7 +5,7 @@
  * have), so the `nfextlag` kernel-driver service never reaches RUNNING and ExitLag reports
  * "No packet redirection methods available". This driver does nothing but load successfully;
  * all real work happens in the nfapi.dll shim. Its version resource matches the real driver
- * (1.7.1.6, "ext8") because ExitLag checks the file version.
+ * (1.7.3.4, "ext10" in ExitLag 5.25) because ExitLag checks the file version.
  */
 #include <ddk/wdm.h>
 

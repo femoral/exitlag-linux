@@ -1,0 +1,1771 @@
+{
+ "afk-journey": {
+  "name": "AFK Journey",
+  "exe": "C:\\Games\\afk journey.exe",
+  "tcp": "10000",
+  "app": 3308
+ },
+ "age-of-astir": {
+  "name": "Age of Astir",
+  "exe": "C:\\Games\\libclient.dll",
+  "tcp": "50000-51000",
+  "app": 4531
+ },
+ "age-of-origins": {
+  "name": "Age of Origins",
+  "exe": "C:\\Games\\Age of Origins.exe",
+  "tcp": "14440",
+  "app": 5643
+ },
+ "agma-io": {
+  "name": "Agma.io",
+  "exe": "C:\\Games\\firefox.exe",
+  "tcp": "456",
+  "app": 277
+ },
+ "aion-2-kr": {
+  "name": "Aion 2 KR",
+  "exe": "C:\\Games\\aion2.exe",
+  "tcp": "13000-14000",
+  "app": 4122
+ },
+ "aion-2-tw": {
+  "name": "Aion 2 TW",
+  "exe": "C:\\Games\\aion2.exe",
+  "tcp": "13328, 13700",
+  "app": 5570
+ },
+ "aion-america": {
+  "name": "Aion America",
+  "exe": "C:\\Games\\aion.bin",
+  "tcp": "7000-8000",
+  "app": 5053
+ },
+ "apex-legends": {
+  "name": "Apex Legends",
+  "exe": "C:\\Games\\r5apex.exe",
+  "tcp": "9000",
+  "app": 217,
+  "note": "its UDP is not routed yet"
+ },
+ "apogea": {
+  "name": "Apogea",
+  "exe": "C:\\Games\\Apogea.exe",
+  "tcp": "5001, 9600-9700",
+  "app": 2735
+ },
+ "archeage-ru": {
+  "name": "ArcheAge RU",
+  "exe": "C:\\Games\\archeage.exe",
+  "tcp": "1237, 1239, 1250",
+  "app": 3659
+ },
+ "arknights-endfield": {
+  "name": "Arknights Endfield",
+  "exe": "C:\\Games\\Endfield.exe",
+  "tcp": "30000",
+  "app": 4445
+ },
+ "arma-3": {
+  "name": "Arma 3",
+  "exe": "C:\\Games\\arma3_x64.exe",
+  "tcp": "8058, 8124, 10042",
+  "app": 256,
+  "note": "its UDP is not routed yet"
+ },
+ "arthdal": {
+  "name": "Arthdal",
+  "exe": "C:\\Games\\ACProject-Win64-Shipping.exe",
+  "tcp": "12055, 12060, 12070",
+  "app": 2010
+ },
+ "assault-fire": {
+  "name": "Assault Fire",
+  "exe": "C:\\Games\\tgame.exe",
+  "tcp": "65000",
+  "app": 182
+ },
+ "astral-tale": {
+  "name": "Astral Tale",
+  "exe": "C:\\Games\\game.bin",
+  "tcp": "5500-5600, 6100-6600",
+  "app": 1797
+ },
+ "aura-kingdom": {
+  "name": "Aura Kingdom",
+  "exe": "C:\\Games\\game.bin",
+  "tcp": "6000-6500",
+  "app": 168
+ },
+ "auto-chess": {
+  "name": "Auto Chess",
+  "exe": "C:\\Games\\ACPhoenix.exe",
+  "tcp": "30000-30999",
+  "app": 2645
+ },
+ "battlefield-1": {
+  "name": "Battlefield 1",
+  "exe": "C:\\Games\\bf1.exe",
+  "tcp": "17000-18000, 44325",
+  "app": 1504,
+  "note": "its UDP is not routed yet"
+ },
+ "battlefieldtm-6": {
+  "name": "Battlefield™ 6",
+  "exe": "C:\\Games\\bf6event.exe",
+  "tcp": "15000-15999",
+  "app": 3607,
+  "note": "its UDP is not routed yet"
+ },
+ "battles-for-glory-2": {
+  "name": "Battles for Glory 2",
+  "exe": "C:\\Games\\bsfg.exe",
+  "tcp": "22200-23000",
+  "app": 2664
+ },
+ "beyond-all-reason": {
+  "name": "Beyond All Reason",
+  "exe": "C:\\Games\\spring.exe",
+  "tcp": "8200",
+  "app": 1847,
+  "note": "its UDP is not routed yet"
+ },
+ "black-desert-cn": {
+  "name": "Black Desert CN",
+  "exe": "C:\\Games\\blackdesert64_cn.exe",
+  "tcp": "18850-18950",
+  "app": 2551
+ },
+ "black-desert-online": {
+  "name": "Black Desert Online",
+  "exe": "C:\\Games\\blackdesert32.exe",
+  "tcp": "8089, 8880-8887, 8889-8902, 9991-9993, 11900-11910",
+  "app": 36,
+  "note": "not routed: any port to *.ru.playblackdesert.com"
+ },
+ "black-desert-private": {
+  "name": "Black Desert Private",
+  "exe": "C:\\Games\\blackdesert32.exe",
+  "tcp": "8081-8442, 8444-8887, 8889-8999",
+  "app": 4637
+ },
+ "black-squad": {
+  "name": "Black Squad",
+  "exe": "C:\\Games\\blacksquadgame.exe",
+  "tcp": "4445, 61000, 62000",
+  "app": 96,
+  "note": "its UDP is not routed yet"
+ },
+ "blade-soul-2": {
+  "name": "Blade & Soul 2",
+  "exe": "C:\\Games\\b2.exe",
+  "tcp": "10100, 10200, 61101",
+  "app": 590
+ },
+ "block-n-load": {
+  "name": "Block N Load",
+  "exe": "C:\\Games\\blocknload.exe",
+  "tcp": "28102",
+  "app": 63
+ },
+ "blockade": {
+  "name": "BLOCKADE",
+  "exe": "C:\\Games\\Blockade.exe",
+  "tcp": "35000-36000",
+  "app": 4552
+ },
+ "bloodstone": {
+  "name": "Bloodstone",
+  "exe": "C:\\Games\\bloodstone.exe",
+  "tcp": "6300-6400",
+  "app": 80
+ },
+ "bloons-card-storm": {
+  "name": "Bloons Card Storm",
+  "exe": "C:\\Games\\BloonsCardStorm.exe",
+  "tcp": "1030-2000",
+  "app": 5200
+ },
+ "blue-archive": {
+  "name": "Blue Archive",
+  "exe": "C:\\Games\\BlueArchive.exe",
+  "tcp": "5000-5500",
+  "app": 3447
+ },
+ "boombang-tv": {
+  "name": "Boombang.tv",
+  "exe": "C:\\Games\\BoomBangLauncher.exe",
+  "tcp": "7000-8000",
+  "app": 3615
+ },
+ "boundless": {
+  "name": "Boundless",
+  "exe": "C:\\Games\\boundless.exe",
+  "tcp": "7000-8079, 8081-8442, 8444-8887, 8889-9000",
+  "app": 4333
+ },
+ "bronson": {
+  "name": "Bronson",
+  "exe": "C:\\Games\\tibia.exe",
+  "tcp": "7100-7300",
+  "app": 102
+ },
+ "brown-dust-2": {
+  "name": "Brown Dust 2",
+  "exe": "C:\\Games\\browndust ii.exe",
+  "tcp": "38000-39000",
+  "app": 1828
+ },
+ "business-tour-board-game-with-online-multiplayer": {
+  "name": "Business Tour - Board Game with Online Multiplayer",
+  "exe": "C:\\Games\\BusinessTour.exe",
+  "tcp": "4500-4600",
+  "app": 4904
+ },
+ "cabal-revolution": {
+  "name": "Cabal Revolution",
+  "exe": "C:\\Games\\gamesicore.exe",
+  "tcp": "15300-15310, 15555, 38121, 45760, 62001",
+  "app": 1232
+ },
+ "call-of-duty-4": {
+  "name": "Call of Duty 4",
+  "exe": "C:\\Games\\iw3mp.exe",
+  "tcp": "1119, 3724",
+  "app": 1008,
+  "note": "its UDP is not routed yet"
+ },
+ "call-of-duty-black-ops": {
+  "name": "Call of Duty: Black Ops",
+  "exe": "C:\\Games\\blackopsmp.exe",
+  "tcp": "1119, 3724",
+  "app": 1355,
+  "note": "its UDP is not routed yet"
+ },
+ "call-of-duty-black-ops-2": {
+  "name": "Call of Duty: Black Ops 2",
+  "exe": "C:\\Games\\t6mp.exe",
+  "tcp": "1119, 3724",
+  "app": 1356,
+  "note": "its UDP is not routed yet"
+ },
+ "call-of-duty-black-ops-3": {
+  "name": "Call of Duty: Black Ops 3",
+  "exe": "C:\\Games\\blackops3.exe",
+  "tcp": "1119, 3724",
+  "app": 503,
+  "note": "its UDP is not routed yet"
+ },
+ "call-of-duty-black-ops-4": {
+  "name": "Call of Duty: Black Ops 4",
+  "exe": "C:\\Games\\BlackOps4.exe",
+  "tcp": "1119",
+  "app": 186,
+  "note": "its UDP is not routed yet"
+ },
+ "call-of-duty-black-ops-6": {
+  "name": "Call of Duty: Black Ops 6",
+  "exe": "C:\\Games\\cod.exe",
+  "tcp": "1119, 3074, 3724",
+  "app": 2388,
+  "note": "its UDP is not routed yet"
+ },
+ "call-of-duty-black-ops-7": {
+  "name": "Call of Duty: Black Ops 7",
+  "exe": "C:\\Games\\cod.exe",
+  "tcp": "1119, 3074, 3724",
+  "app": 3883,
+  "note": "its UDP is not routed yet"
+ },
+ "call-of-duty-black-ops-cold-war": {
+  "name": "Call of Duty: Black Ops Cold War",
+  "exe": "C:\\Games\\BlackOpsColdWar.exe",
+  "tcp": "1119, 3724",
+  "app": 464,
+  "note": "its UDP is not routed yet"
+ },
+ "call-of-duty-modern-warfare": {
+  "name": "Call of Duty: Modern Warfare",
+  "exe": "C:\\Games\\ModernWarfare.exe",
+  "tcp": "1119, 3724",
+  "app": 293,
+  "note": "its UDP is not routed yet"
+ },
+ "call-of-duty-modern-warfare-4": {
+  "name": "Call of Duty: Modern Warfare 4",
+  "exe": "C:\\Games\\cod26-cod.exe",
+  "tcp": "1119, 3074, 3724",
+  "app": 5842,
+  "note": "its UDP is not routed yet"
+ },
+ "call-of-duty-mwii-mwiii": {
+  "name": "Call Of Duty: MWII | MWIII",
+  "exe": "C:\\Games\\cod22-cod.exe",
+  "tcp": "1119, 3074, 3724",
+  "app": 957,
+  "note": "its UDP is not routed yet"
+ },
+ "call-of-duty-vanguard": {
+  "name": "Call of Duty: Vanguard",
+  "exe": "C:\\Games\\Vanguard.exe",
+  "tcp": "1119, 3724",
+  "app": 606,
+  "note": "its UDP is not routed yet"
+ },
+ "call-of-duty-warzone": {
+  "name": "Call of Duty: Warzone",
+  "exe": "C:\\Games\\cod.exe",
+  "tcp": "1119, 3074, 3724",
+  "app": 2512,
+  "note": "its UDP is not routed yet"
+ },
+ "carx-drift-racing-online": {
+  "name": "CarX Drift Racing Online",
+  "exe": "C:\\Games\\drift racing online.exe",
+  "tcp": "9097, 9900-9999",
+  "app": 911
+ },
+ "chaos-w": {
+  "name": "Chaos W",
+  "exe": "C:\\Games\\ChaosW.exe",
+  "tcp": "12000-13000",
+  "app": 5033
+ },
+ "chronicles-interlude": {
+  "name": "Chronicles Interlude",
+  "exe": "C:\\Games\\AsdaStory.exe",
+  "tcp": "5000-5050",
+  "app": 2257
+ },
+ "chronicles-of-arcadia": {
+  "name": "Chronicles of Arcadia",
+  "exe": "C:\\Games\\Client.exe",
+  "tcp": "16401-16500, 21002",
+  "app": 1966
+ },
+ "cloud-pirates": {
+  "name": "Cloud Pirates",
+  "exe": "C:\\Games\\pirates.exe",
+  "tcp": "9341-9343",
+  "app": 88
+ },
+ "cod-china-mwiii-mwii-wz": {
+  "name": "COD China: MWIII | MWII | WZ",
+  "exe": "C:\\Games\\cod.exe",
+  "tcp": "1119, 3724",
+  "app": 1490,
+  "note": "its UDP is not routed yet"
+ },
+ "continent-of-the-ninth-seal": {
+  "name": "Continent of the Ninth Seal",
+  "exe": "C:\\Games\\c9.exe",
+  "tcp": "10500-10600",
+  "app": 79
+ },
+ "cozy-island": {
+  "name": "Cozy Island",
+  "exe": "C:\\Games\\steam.exe",
+  "tcp": "27000-28000",
+  "app": 3870
+ },
+ "crisisx": {
+  "name": "CrisisX",
+  "exe": "C:\\Games\\CrisisX.exe",
+  "tcp": "19000-19999",
+  "app": 6371
+ },
+ "crystal-saga": {
+  "name": "Crystal Saga",
+  "exe": "C:\\Games\\R2Client.exe",
+  "tcp": "999",
+  "app": 2777,
+  "note": "not routed: any port to log2.r2games.com, login.cs.r2games.com"
+ },
+ "dark-age-of-camelot": {
+  "name": "Dark Age of Camelot",
+  "exe": "C:\\Games\\game.dll",
+  "tcp": "10000-11000",
+  "app": 416
+ },
+ "dark-ages": {
+  "name": "Dark Ages",
+  "exe": "C:\\Games\\Darkages.exe",
+  "tcp": "2000-2800",
+  "app": 3866
+ },
+ "darkfall-rise-of-agon": {
+  "name": "Darkfall: Rise Of Agon",
+  "exe": "C:\\Games\\darkfall.exe",
+  "tcp": "21001-21020",
+  "app": 86
+ },
+ "darza-s-dominion": {
+  "name": "Darza's Dominion",
+  "exe": "C:\\Games\\DarzasDominion.exe",
+  "tcp": "6410-6450",
+  "app": 2740
+ },
+ "dawinbi": {
+  "name": "Dawinbi",
+  "exe": "C:\\Games\\DaWinBi_DX.exe",
+  "tcp": "7000-7999",
+  "app": 2788
+ },
+ "dead-maze": {
+  "name": "Dead Maze",
+  "exe": "C:\\Games\\DeadMaze.exe",
+  "tcp": "11000-12000",
+  "app": 5043
+ },
+ "deadlock": {
+  "name": "Deadlock",
+  "exe": "C:\\Games\\deadlock.exe",
+  "tcp": "27000-27500",
+  "app": 2143,
+  "note": "its UDP is not routed yet"
+ },
+ "defiance": {
+  "name": "Defiance",
+  "exe": "C:\\Games\\Defiance.exe",
+  "tcp": "65000",
+  "app": 3006
+ },
+ "diablo-iii": {
+  "name": "Diablo III",
+  "exe": "C:\\Games\\diablo iii.exe",
+  "tcp": "1119, 3724",
+  "app": 31
+ },
+ "diablo-immortal": {
+  "name": "Diablo Immortal",
+  "exe": "C:\\Games\\diabloimmortal.exe",
+  "tcp": "4000-4300",
+  "app": 812
+ },
+ "diablo-iv": {
+  "name": "Diablo IV",
+  "exe": "C:\\Games\\diablo iv.exe",
+  "tcp": "1119, 6110-6120, 28800-28999, 54500-54600",
+  "app": 1204
+ },
+ "diablo-iv-china": {
+  "name": "Diablo IV China",
+  "exe": "C:\\Games\\diablo iv.exe",
+  "tcp": "1119, 6110-6120, 28800-28999, 54500-54600",
+  "app": 2443
+ },
+ "diep-io": {
+  "name": "Diep.io",
+  "exe": "C:\\Games\\firefox.exe",
+  "tcp": "444",
+  "app": 4325
+ },
+ "dislyte": {
+  "name": "Dislyte",
+  "exe": "C:\\Games\\XGame-Win64-Shipping.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000",
+  "app": 3556
+ },
+ "dk-mobile-reborn": {
+  "name": "DK Mobile: Reborn",
+  "exe": "C:\\Games\\DKR.exe",
+  "tcp": "15000-16000",
+  "app": 2991
+ },
+ "dk-online": {
+  "name": "DK Online",
+  "exe": "C:\\Games\\DKonline.exe",
+  "tcp": "28000-28100",
+  "app": 2631
+ },
+ "don-t-panic-it-is-just-turbulence": {
+  "name": "Don't Panic It is Just Turbulence",
+  "exe": "C:\\Games\\Don't Panic! It is Just Turbulence.exe",
+  "tcp": "27000-28000",
+  "app": 5101
+ },
+ "douluo-continent": {
+  "name": "Douluo Continent",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000",
+  "app": 3502
+ },
+ "dracoborn": {
+  "name": "Dracoborn",
+  "exe": "C:\\Games\\client.exe",
+  "tcp": "9000-9100",
+  "app": 2994
+ },
+ "dragon-boy-250": {
+  "name": "Dragon Boy 250",
+  "exe": "C:\\Games\\DragonBoy250.exe",
+  "tcp": "14000-15000",
+  "app": 5181
+ },
+ "dragon-traveler": {
+  "name": "Dragon Traveler",
+  "exe": "C:\\Games\\DragonTraveler.exe",
+  "tcp": "9000-10000",
+  "app": 4580
+ },
+ "drakantos": {
+  "name": "Drakantos",
+  "exe": "C:\\Games\\rpgclient.exe",
+  "tcp": "4541, 7000-7099",
+  "app": 3526
+ },
+ "dual-universe": {
+  "name": "Dual Universe",
+  "exe": "C:\\Games\\dual.exe",
+  "tcp": "9210",
+  "app": 377
+ },
+ "duet-night-abyss": {
+  "name": "Duet Night Abyss",
+  "exe": "C:\\Games\\EM-Win64-Shipping.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000",
+  "app": 4015
+ },
+ "eden-eternal": {
+  "name": "Eden Eternal",
+  "exe": "C:\\Games\\_launcher.exe",
+  "tcp": "6000-6500",
+  "app": 387
+ },
+ "elancia": {
+  "name": "Elancia",
+  "exe": "C:\\Games\\jelancia.exe",
+  "tcp": "10000-11000",
+  "app": 3222
+ },
+ "elsword": {
+  "name": "Elsword",
+  "exe": "C:\\Games\\x2.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-10000",
+  "app": 192
+ },
+ "elsword-tw": {
+  "name": "Elsword TW",
+  "exe": "C:\\Games\\x2.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9399, 9401-10000",
+  "app": 2622
+ },
+ "enshrouded": {
+  "name": "Enshrouded",
+  "exe": "C:\\Games\\steam.exe",
+  "tcp": "27018-27040",
+  "app": 1586,
+  "note": "its UDP is not routed yet"
+ },
+ "eos-ragnarok": {
+  "name": "EOS RAGNAROK",
+  "exe": "C:\\Games\\EOS.exe",
+  "tcp": "7800, 12000-13000",
+  "app": 2889
+ },
+ "eos-ultimate": {
+  "name": "EOS Ultimate",
+  "exe": "C:\\Games\\eos.exe",
+  "tcp": "10000-11999",
+  "app": 6315
+ },
+ "epic-seven": {
+  "name": "Epic Seven",
+  "exe": "C:\\Games\\EpicSeven.exe",
+  "tcp": "3333, 5000-6000",
+  "app": 2597
+ },
+ "eternal-quest": {
+  "name": "Eternal Quest",
+  "exe": "C:\\Games\\Eternal Quest.exe",
+  "tcp": "3000-4000",
+  "app": 4852
+ },
+ "eternum-online": {
+  "name": "Eternum Online",
+  "exe": "C:\\Games\\Eternum Online.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000",
+  "app": 4111
+ },
+ "eve-frontier": {
+  "name": "EVE Frontier",
+  "exe": "C:\\Games\\exefile.exe",
+  "tcp": "26000",
+  "app": 5575
+ },
+ "eve-online": {
+  "name": "EvE Online",
+  "exe": "C:\\Games\\exefile.exe",
+  "tcp": "5222, 26000",
+  "app": 90
+ },
+ "evolution-worlds": {
+  "name": "Evolution Worlds",
+  "exe": "C:\\Games\\EvolutionWorlds v1.8.exe",
+  "tcp": "58000-58100",
+  "app": 2624
+ },
+ "exoborne": {
+  "name": "Exoborne",
+  "exe": "C:\\Games\\Exoborne-Win64-Shipping.exe",
+  "tcp": "7000-7999",
+  "app": 3782
+ },
+ "fate-trigger": {
+  "name": "Fate Trigger",
+  "exe": "C:\\Games\\S1Game-Win64-Shipping.exe",
+  "tcp": "8013, 10012, 13751",
+  "app": 3500,
+  "note": "its UDP is not routed yet"
+ },
+ "fisher-online": {
+  "name": "Fisher Online",
+  "exe": "C:\\Games\\theFisher.exe",
+  "tcp": "9000-10000",
+  "app": 5127
+ },
+ "fortnite": {
+  "name": "Fortnite",
+  "exe": "C:\\Games\\FortniteClient-Win64-Shipping.exe",
+  "tcp": "22222",
+  "app": 97,
+  "note": "its UDP is not routed yet"
+ },
+ "free-fire": {
+  "name": "Free Fire",
+  "exe": "C:\\Games\\noxvmhandle.exe",
+  "tcp": "10000-10500",
+  "app": 350
+ },
+ "galaxy-gears": {
+  "name": "Galaxy Gears",
+  "exe": "C:\\Games\\engine.exe",
+  "tcp": "15100-15200",
+  "app": 1768
+ },
+ "game-test-2": {
+  "name": "Game Test 2",
+  "exe": "C:\\Games\\ragexe.exe",
+  "tcp": "10000-10100",
+  "app": 4051
+ },
+ "geoguessr-steam-edition": {
+  "name": "GeoGuessr Steam Edition",
+  "exe": "C:\\Games\\GeoGuessr.exe",
+  "tcp": "27000-27099",
+  "app": 4182
+ },
+ "ghostm-global": {
+  "name": "GhostM Global",
+  "exe": "C:\\Games\\GhostM Global.exe",
+  "tcp": "1883, 8000, 15000-16500",
+  "app": 3914
+ },
+ "ghosts-of-tabor": {
+  "name": "Ghosts of Tabor",
+  "exe": "C:\\Games\\GhostsOfTabor-Win64-Shipping.exe",
+  "tcp": "4532",
+  "app": 1240,
+  "note": "its UDP is not routed yet"
+ },
+ "girl-s-moving-castle": {
+  "name": "Girl's Moving Castle",
+  "exe": "C:\\Games\\少女的移动城堡.exe",
+  "tcp": "9000-10000",
+  "app": 3079
+ },
+ "girls-frontline-2-exilium": {
+  "name": "GIRLS' FRONTLINE 2: EXILIUM",
+  "exe": "C:\\Games\\GF2_Exilium.exe",
+  "tcp": "7000-8000",
+  "app": 2592
+ },
+ "glory-destiny-reborn": {
+  "name": "Glory Destiny - Reborn",
+  "exe": "C:\\Games\\game.bin",
+  "tcp": "6100-6200",
+  "app": 2901
+ },
+ "godius-eternal-war": {
+  "name": "Godius Eternal War",
+  "exe": "C:\\Games\\Godius.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000",
+  "app": 5574
+ },
+ "godsarena-online": {
+  "name": "GodsArena Online",
+  "exe": "C:\\Games\\Game.exe",
+  "tcp": "5999, 7000-8000",
+  "app": 3801
+ },
+ "godswar": {
+  "name": "GodsWar",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "5999, 13333",
+  "app": 591
+ },
+ "goonzu": {
+  "name": "GoonZu",
+  "exe": "C:\\Games\\goonzu.exe",
+  "tcp": "4010",
+  "app": 69
+ },
+ "governor-of-poker-3": {
+  "name": "Governor of Poker 3",
+  "exe": "C:\\Games\\GOP3.exe",
+  "tcp": "9000-10000",
+  "app": 2669
+ },
+ "graalonline-era": {
+  "name": "GraalOnline Era",
+  "exe": "C:\\Games\\Era.exe",
+  "tcp": "14000-15000",
+  "app": 2700
+ },
+ "gran-saga": {
+  "name": "Gran Saga",
+  "exe": "C:\\Games\\projectr-win64-shipping.exe",
+  "tcp": "12345, 27931, 30101",
+  "app": 491
+ },
+ "grind-hero": {
+  "name": "Grind Hero",
+  "exe": "C:\\Games\\Grind Hero.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000",
+  "app": 3602
+ },
+ "guild-wars-reforged": {
+  "name": "Guild Wars Reforged",
+  "exe": "C:\\Games\\Gw.exe",
+  "tcp": "6000-6500",
+  "app": 4238
+ },
+ "gunboundm": {
+  "name": "GunboundM",
+  "exe": "C:\\Games\\GunboundM.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8500",
+  "app": 3016
+ },
+ "haradawn-online": {
+  "name": "Haradawn Online",
+  "exe": "C:\\Games\\HaradawnOnline.exe",
+  "tcp": "7000-8000",
+  "app": 5669
+ },
+ "harry-potter-quidditch-champions": {
+  "name": "Harry Potter: Quidditch Champions",
+  "exe": "C:\\Games\\QuidditchChampions-Win64-Shipping.exe",
+  "tcp": "9101-9102",
+  "app": 2399,
+  "note": "its UDP is not routed yet"
+ },
+ "helmo-online-mmorpg": {
+  "name": "Helmo Online - MMORPG",
+  "exe": "C:\\Games\\javaw.exe",
+  "tcp": "22122-22123",
+  "app": 2345
+ },
+ "hero-plus": {
+  "name": "Hero Plus",
+  "exe": "C:\\Games\\Hero.exe",
+  "tcp": "15000-15100, 16000-16100",
+  "app": 3312
+ },
+ "hero-siege": {
+  "name": "Hero Siege",
+  "exe": "C:\\Games\\hero_siege.exe",
+  "tcp": "6600-6602, 6650-6699, 14815, 50000-50020, 51000",
+  "app": 475
+ },
+ "heroes-evolved": {
+  "name": "Heroes Evolved",
+  "exe": "C:\\Games\\heclient.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000",
+  "app": 104
+ },
+ "heroes-of-the-storm": {
+  "name": "Heroes of the Storm",
+  "exe": "C:\\Games\\heroesofthestorm_x64.exe",
+  "tcp": "1119-1120, 3724, 6113",
+  "app": 138
+ },
+ "hunger": {
+  "name": "HUNGER",
+  "exe": "C:\\Games\\Hunger-Win64-Shipping.exe",
+  "tcp": "5223",
+  "app": 5633,
+  "note": "its UDP is not routed yet"
+ },
+ "hunt-showdown": {
+  "name": "Hunt: Showdown",
+  "exe": "C:\\Games\\huntgame.exe",
+  "tcp": "61088",
+  "app": 175,
+  "note": "its UDP is not routed yet"
+ },
+ "hunter-roulette": {
+  "name": "Hunter Roulette",
+  "exe": "C:\\Games\\Client.exe",
+  "tcp": "8500-8887, 8889-9999",
+  "app": 4125
+ },
+ "hyper-universe": {
+  "name": "Hyper Universe",
+  "exe": "C:\\Games\\hyperuniverse.exe",
+  "tcp": "29000-30000",
+  "app": 94
+ },
+ "imperium-ao": {
+  "name": "Imperium AO",
+  "exe": "C:\\Games\\imperiumao.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-10000",
+  "app": 393
+ },
+ "infestation-the-new-z": {
+  "name": "Infestation The New Z",
+  "exe": "C:\\Games\\thenewz.exe",
+  "tcp": "7533, 34000-35000",
+  "app": 46
+ },
+ "iris-online": {
+  "name": "Iris Online",
+  "exe": "C:\\Games\\irisclient.exe",
+  "tcp": "14000-15000",
+  "app": 665
+ },
+ "iverian-wars-craxion-vs-defugel": {
+  "name": "Iverian Wars: Craxion vs Defugel",
+  "exe": "C:\\Games\\TClient.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-10000",
+  "app": 4681
+ },
+ "jin-yong-s-online": {
+  "name": "Jin Yong's Online",
+  "exe": "C:\\Games\\loginp.exe",
+  "tcp": "6732",
+  "app": 1712
+ },
+ "jx2-online": {
+  "name": "JX2 Online",
+  "exe": "C:\\Games\\SO2Game.exe",
+  "tcp": "6100-6999",
+  "app": 2899
+ },
+ "kaetram": {
+  "name": "Kaetram",
+  "exe": "C:\\Games\\kaetram.exe",
+  "tcp": "9001, 21001",
+  "app": 2283
+ },
+ "knives-out": {
+  "name": "Knives Out",
+  "exe": "C:\\Games\\hyxd.exe",
+  "tcp": "4000-4100",
+  "app": 123
+ },
+ "kof-arena": {
+  "name": "KOF Arena",
+  "exe": "C:\\Games\\kof arena.exe",
+  "tcp": "7172-7173",
+  "app": 1105
+ },
+ "last-man-standing": {
+  "name": "Last Man Standing",
+  "exe": "C:\\Games\\lms.exe",
+  "tcp": "34000-34100",
+  "app": 78
+ },
+ "league-of-memories": {
+  "name": "League of Memories",
+  "exe": "C:\\Games\\league of memories.exe",
+  "tcp": "7777",
+  "app": 173
+ },
+ "legend-of-mir2": {
+  "name": "Legend of Mir2",
+  "exe": "C:\\Games\\client.exe",
+  "tcp": "7000-7500",
+  "app": 1236
+ },
+ "lemuria-lost-continent": {
+  "name": "Lemuria: Lost Continent",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "64001",
+  "app": 5644
+ },
+ "lineage-ii": {
+  "name": "Lineage II",
+  "exe": "C:\\Games\\l2.exe",
+  "tcp": "2106, 6600, 7777, 11000, 13001",
+  "app": 10
+ },
+ "lineage-m": {
+  "name": "Lineage M",
+  "exe": "C:\\Games\\lineagem.exe",
+  "tcp": "12000-12100",
+  "app": 426
+ },
+ "little-big-snake": {
+  "name": "Little Big Snake",
+  "exe": "C:\\Games\\safari.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8500",
+  "app": 4692
+ },
+ "lost-ark": {
+  "name": "Lost Ark",
+  "exe": "C:\\Games\\lostark.exe",
+  "tcp": "6040",
+  "app": 540
+ },
+ "lost-ark-ru": {
+  "name": "Lost Ark RU",
+  "exe": "C:\\Games\\lostark.exe",
+  "tcp": "6000-6200, 44333",
+  "app": 254
+ },
+ "lost-ark-tw": {
+  "name": "Lost Ark TW",
+  "exe": "C:\\Games\\lostark.exe",
+  "tcp": "6040",
+  "app": 1109
+ },
+ "lost-sword": {
+  "name": "Lost Sword",
+  "exe": "C:\\Games\\lostsword.exe",
+  "tcp": "50000-51000",
+  "app": 5381
+ },
+ "lunia-z-revival": {
+  "name": "Lunia Z Revival",
+  "exe": "C:\\Games\\LuniaClient.exe",
+  "tcp": "15000-15500, 15503-16000",
+  "app": 1331
+ },
+ "maplestory-m": {
+  "name": "MapleStory M",
+  "exe": "C:\\Games\\MapleStoryM.exe",
+  "tcp": "7500, 58880",
+  "app": 2390,
+  "note": "its UDP is not routed yet"
+ },
+ "maplestory-sea": {
+  "name": "Maplestory SEA",
+  "exe": "C:\\Games\\maplestory.exe",
+  "tcp": "8484-8800",
+  "app": 3523
+ },
+ "marvel-heroes-omega": {
+  "name": "Marvel Heroes Omega",
+  "exe": "C:\\Games\\MarvelHeroesOmega.exe",
+  "tcp": "4000-5000",
+  "app": 3019
+ },
+ "marvel-snap": {
+  "name": "MARVEL SNAP",
+  "exe": "C:\\Games\\SNAP.exe",
+  "tcp": "6000-7000",
+  "app": 2992
+ },
+ "medivia": {
+  "name": "Medivia",
+  "exe": "C:\\Games\\medivia_ogl.exe",
+  "tcp": "7172-7200, 9000",
+  "app": 15
+ },
+ "meridian-59": {
+  "name": "Meridian 59",
+  "exe": "C:\\Games\\Meridian.exe",
+  "tcp": "5900-5910",
+  "app": 3371
+ },
+ "metalstorm": {
+  "name": "Metalstorm",
+  "exe": "C:\\Games\\Metalstorm.exe",
+  "tcp": "29500-29600",
+  "app": 2603,
+  "note": "its UDP is not routed yet"
+ },
+ "microvolts-recharged": {
+  "name": "MICROVOLTS: Recharged",
+  "exe": "C:\\Games\\Microvolts.exe",
+  "tcp": "13000-13100",
+  "app": 1513
+ },
+ "mirage-realms": {
+  "name": "Mirage Realms",
+  "exe": "C:\\Games\\java.exe",
+  "tcp": "1337",
+  "app": 84
+ },
+ "mistery": {
+  "name": "MISTERY",
+  "exe": "C:\\Games\\TheMist.exe",
+  "tcp": "7001",
+  "app": 2739,
+  "note": "its UDP is not routed yet"
+ },
+ "mistfall-hunter": {
+  "name": "Mistfall Hunter",
+  "exe": "C:\\Games\\MistfallHunter-Win64-Shipping.exe",
+  "tcp": "12000-13000, 20000",
+  "app": 3021,
+  "note": "its UDP is not routed yet"
+ },
+ "monster-hunter-wilds": {
+  "name": "Monster Hunter Wilds",
+  "exe": "C:\\Games\\MonsterHunterWilds.exe",
+  "tcp": "7000-8079, 8081-8442, 8444-8500",
+  "app": 2516,
+  "note": "its UDP is not routed yet"
+ },
+ "morimens": {
+  "name": "Morimens",
+  "exe": "C:\\Games\\Morimens.exe",
+  "tcp": "12000-12400",
+  "app": 3550
+ },
+ "mu-dark-epoch": {
+  "name": "MU: Dark Epoch",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-10000",
+  "app": 4157
+ },
+ "multiversus": {
+  "name": "Multiversus",
+  "exe": "C:\\Games\\multiversus-win64-shipping.exe",
+  "tcp": "9101-9102",
+  "app": 854,
+  "note": "its UDP is not routed yet"
+ },
+ "mxm-reborn": {
+  "name": "MXM Reborn",
+  "exe": "C:\\Games\\MXMClient.exe",
+  "tcp": "12000-13000",
+  "app": 2729
+ },
+ "my-singing-monsters": {
+  "name": "My Singing Monsters",
+  "exe": "C:\\Games\\MySingingMonsters.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-10000",
+  "app": 4091
+ },
+ "my-time-at-sandrock": {
+  "name": "My Time at Sandrock",
+  "exe": "C:\\Games\\SandrockMultiPlayer.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9999",
+  "app": 2795
+ },
+ "mycorelic": {
+  "name": "MycoRelic",
+  "exe": "C:\\Games\\MycoRelic-Win64-Shipping.exe",
+  "tcp": "27000-28000",
+  "app": 3889
+ },
+ "mystina-online": {
+  "name": "Mystina Online",
+  "exe": "C:\\Games\\mystina_heroes.exe",
+  "tcp": "7000-8000",
+  "app": 4491
+ },
+ "n-age-online-neo": {
+  "name": "N-AGE Online Neo",
+  "exe": "C:\\Games\\bsfg.exe",
+  "tcp": "102",
+  "app": 2677
+ },
+ "naraka-bladepoint": {
+  "name": "Naraka: Bladepoint",
+  "exe": "C:\\Games\\narakabladepoint.exe",
+  "tcp": "28000-28100, 39000-40000",
+  "app": 524,
+  "note": "its UDP is not routed yet"
+ },
+ "naruto-ultimate": {
+  "name": "Naruto Ultimate",
+  "exe": "C:\\Games\\ntoultimate.exe",
+  "tcp": "7173-7174",
+  "app": 690
+ },
+ "no-more-room-in-hell-2": {
+  "name": "No More Room in Hell 2",
+  "exe": "C:\\Games\\NMRiH2-Win64-Shipping.exe",
+  "tcp": "8883",
+  "app": 2492,
+  "note": "its UDP is not routed yet"
+ },
+ "no-time-to-relax": {
+  "name": "No Time to Relax",
+  "exe": "C:\\Games\\No Time to Relax.exe",
+  "tcp": "4000-5000",
+  "app": 5097
+ },
+ "nostalrius": {
+  "name": "Nostalrius",
+  "exe": "C:\\Games\\ruthless.exe",
+  "tcp": "7000-7200",
+  "app": 128
+ },
+ "odin-valhalla-rising": {
+  "name": "ODIN: Valhalla Rising",
+  "exe": "C:\\Games\\ProjectLH.exe",
+  "tcp": "10040-11000",
+  "app": 3040
+ },
+ "odin-valhalla-rising-jp": {
+  "name": "ODIN: Valhalla Rising (JP)",
+  "exe": "C:\\Games\\ProjectLH.exe",
+  "tcp": "10040-11000",
+  "app": 3050
+ },
+ "once-human": {
+  "name": "Once Human",
+  "exe": "C:\\Games\\once_human.exe",
+  "tcp": "4000-4600, 11000-11200",
+  "app": 856
+ },
+ "operation7": {
+  "name": "Operation7",
+  "exe": "C:\\Games\\operation7.exe",
+  "tcp": "15100-15110, 15112-15121, 15123-16000",
+  "app": 120
+ },
+ "out-of-ore": {
+  "name": "Out of Ore",
+  "exe": "C:\\Games\\OutOfOre-Win64-Shipping.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-10000",
+  "app": 4095
+ },
+ "outpost-infinity-siege": {
+  "name": "Outpost Infinity Siege",
+  "exe": "C:\\Games\\steam.exe",
+  "tcp": "27000-28000",
+  "app": 2045
+ },
+ "overcooked-2": {
+  "name": "Overcooked 2",
+  "exe": "C:\\Games\\overcooked2.exe",
+  "tcp": "7500-8000",
+  "app": 619,
+  "note": "its UDP is not routed yet"
+ },
+ "overwatch": {
+  "name": "Overwatch",
+  "exe": "C:\\Games\\Overwatch.exe",
+  "tcp": "1119, 3724",
+  "app": 790,
+  "note": "its UDP is not routed yet"
+ },
+ "paladins": {
+  "name": "Paladins",
+  "exe": "C:\\Games\\paladins.exe",
+  "tcp": "9000, 9002-9999",
+  "app": 57
+ },
+ "paperman": {
+  "name": "PaperMan",
+  "exe": "C:\\Games\\PaperMan.exe",
+  "tcp": "3100-3999",
+  "app": 6331,
+  "note": "its UDP is not routed yet"
+ },
+ "path-of-exile": {
+  "name": "Path of Exile",
+  "exe": "C:\\Games\\pathofexile.exe",
+  "tcp": "6112",
+  "app": 22,
+  "note": "not routed: any port to instance.pathofexile.com, *.login.pathofexile.com, patch.pathofexile.com, patch2.pathofexile.com, patch3.pathofexile.com, patch4.pathofexile.com, patch5.pathofexile.com"
+ },
+ "path-of-exile-2-cn": {
+  "name": "Path of Exile 2 CN",
+  "exe": "C:\\Games\\pathofexile.exe",
+  "tcp": "13000-13400, 21200-21300, 21350-21400",
+  "app": 6516
+ },
+ "path-of-exile-2-kr": {
+  "name": "Path of Exile 2 KR",
+  "exe": "C:\\Games\\pathofexile.exe",
+  "tcp": "13000-13400, 21200-21300, 21350-21400",
+  "app": 6515
+ },
+ "path-of-exile-2-tw-hk-mo": {
+  "name": "Path of Exile 2 TW | HK | MO",
+  "exe": "C:\\Games\\pathofexile.exe",
+  "tcp": "13000-13400, 21200-21300, 21350-21400",
+  "app": 6514
+ },
+ "perfect-world-ascend": {
+  "name": "Perfect World: Ascend",
+  "exe": "C:\\Games\\pww.exe",
+  "tcp": "3300-3400",
+  "app": 2625
+ },
+ "phantomers": {
+  "name": "Phantomers",
+  "exe": "C:\\Games\\mazer.exe",
+  "tcp": "10000, 15020",
+  "app": 89
+ },
+ "pioner": {
+  "name": "Pioner",
+  "exe": "C:\\Games\\Pioner-Win64-Shipping.exe",
+  "tcp": "8838-8850",
+  "app": 3299
+ },
+ "pirate-king-online": {
+  "name": "Pirate King Online",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "43, 3973",
+  "app": 444
+ },
+ "pirates-destiny": {
+  "name": "Pirate’s Destiny",
+  "exe": "C:\\Games\\Pirate's Destiny.exe",
+  "tcp": "7000-8000",
+  "app": 6377
+ },
+ "pirates-online": {
+  "name": "Pirates Online",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "2000-3000",
+  "app": 322
+ },
+ "pixel-gun-3d": {
+  "name": "Pixel Gun 3D",
+  "exe": "C:\\Games\\pixel gun 3D.exe",
+  "tcp": "27000-28000",
+  "app": 2079
+ },
+ "pixel-strike-3d": {
+  "name": "Pixel Strike 3D",
+  "exe": "C:\\Games\\PixelStrike3D.exe",
+  "tcp": "9000-10000",
+  "app": 3654
+ },
+ "pixel-worlds": {
+  "name": "Pixel Worlds",
+  "exe": "C:\\Games\\PixelWorlds.exe",
+  "tcp": "10000-10010",
+  "app": 4987
+ },
+ "plants-vs-zombiestm-garden-warfare": {
+  "name": "Plants vs. Zombies™ Garden Warfare",
+  "exe": "C:\\Games\\PVZ.Main_Win64_Retail.exe",
+  "tcp": "17499-17502",
+  "app": 2637,
+  "note": "its UDP is not routed yet"
+ },
+ "play-together": {
+  "name": "Play Together",
+  "exe": "C:\\Games\\PlayTogether.exe",
+  "tcp": "11000-12000",
+  "app": 4693
+ },
+ "priston-tale": {
+  "name": "Priston Tale",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "10000-11000",
+  "app": 136
+ },
+ "quake-champions": {
+  "name": "Quake Champions",
+  "exe": "C:\\Games\\quakechampions.exe",
+  "tcp": "48800-48900",
+  "app": 103
+ },
+ "rage-of-sage": {
+  "name": "Rage of Sage",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "1900-2000",
+  "app": 405
+ },
+ "ragemp": {
+  "name": "RageMP",
+  "exe": "C:\\Games\\gta5.exe",
+  "tcp": "22000-23000",
+  "app": 1382,
+  "note": "its UDP is not routed yet"
+ },
+ "ragnarok-m-classic": {
+  "name": "Ragnarok M: Classic",
+  "exe": "C:\\Games\\ro_win.exe",
+  "tcp": "5222, 19100",
+  "app": 2768
+ },
+ "ragnarok-v-returns": {
+  "name": "Ragnarok V: Returns",
+  "exe": "C:\\Games\\RagnarokV.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000",
+  "app": 2920
+ },
+ "ragnarok-zero-americas": {
+  "name": "Ragnarok Zero: Americas",
+  "exe": "C:\\Games\\ragexe.exe",
+  "tcp": "10000-10100",
+  "app": 6480
+ },
+ "ravenquest": {
+  "name": "RavenQuest",
+  "exe": "C:\\Games\\ravenquest_dx.exe",
+  "tcp": "7000-7300",
+  "app": 2393
+ },
+ "raycity": {
+  "name": "RayCity",
+  "exe": "C:\\Games\\RebirthClient.exe",
+  "tcp": "12000-13000, 52100-52200",
+  "app": 2219
+ },
+ "red-galaxy": {
+  "name": "Red Galaxy",
+  "exe": "C:\\Games\\msedgewebview2.exe",
+  "tcp": "2566-2569",
+  "app": 5929
+ },
+ "redmoon2": {
+  "name": "Redmoon2",
+  "exe": "C:\\Games\\Redmoon2.exe",
+  "tcp": "4500-5500",
+  "app": 5203
+ },
+ "rememento-white-shadow": {
+  "name": "Rememento: White Shadow",
+  "exe": "C:\\Games\\ProjectNB-Win64-Shipping.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-10000",
+  "app": 3280
+ },
+ "return-of-warrior": {
+  "name": "Return of Warrior",
+  "exe": "C:\\Games\\Client.exe",
+  "tcp": "10300-10500",
+  "app": 2455
+ },
+ "rf-online-next-global": {
+  "name": "RF Online Next Global",
+  "exe": "C:\\Games\\ProjectRF-Win64-Shipping.exe",
+  "tcp": "12000-12100",
+  "app": 5450
+ },
+ "rf-online-next-kr": {
+  "name": "RF Online Next KR",
+  "exe": "C:\\Games\\ProjectRF-Win64-Shipping.exe",
+  "tcp": "12000-12100",
+  "app": 2850,
+  "note": "its UDP is not routed yet"
+ },
+ "riders-of-icarus-private": {
+  "name": "Riders of Icarus Private",
+  "exe": "C:\\Games\\Launcher.exe",
+  "tcp": "6001",
+  "app": 3525
+ },
+ "risk-of-rain-2": {
+  "name": "Risk of Rain 2",
+  "exe": "C:\\Games\\Risk of Rain 2.exe",
+  "tcp": "27000-27500",
+  "app": 1451,
+  "note": "its UDP is not routed yet"
+ },
+ "rogue-heroes-ruins-of-tasos": {
+  "name": "Rogue Heroes: Ruins of Tasos",
+  "exe": "C:\\Games\\Rogue Heroes.exe",
+  "tcp": "27000-28000",
+  "app": 4291
+ },
+ "rohan": {
+  "name": "Rohan",
+  "exe": "C:\\Games\\rohanclient.exe",
+  "tcp": "22000-23000",
+  "app": 353
+ },
+ "rom-golden-age": {
+  "name": "ROM: Golden Age",
+  "exe": "C:\\Games\\ROMGoldenAge.exe",
+  "tcp": "17700-17701",
+  "app": 3642
+ },
+ "rom-remember-of-majesty": {
+  "name": "ROM: Remember of Majesty",
+  "exe": "C:\\Games\\rom.exe",
+  "tcp": "17700-17701",
+  "app": 1916
+ },
+ "rosso-ran-online": {
+  "name": "Rosso Ran Online",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000",
+  "app": 3230
+ },
+ "rusty-hearts": {
+  "name": "Rusty Hearts",
+  "exe": "C:\\Games\\rustyhearts.exe",
+  "tcp": "50000-50100",
+  "app": 2699
+ },
+ "sas-zombie-assault-4": {
+  "name": "SAS: Zombie Assault 4",
+  "exe": "C:\\Games\\SAS4-Win.exe",
+  "tcp": "1400-2000",
+  "app": 2716
+ },
+ "sea-of-legend": {
+  "name": "Sea of Legend",
+  "exe": "C:\\Games\\SeaOfLegend.exe",
+  "tcp": "7000-8000",
+  "app": 4537
+ },
+ "shadowverse": {
+  "name": "Shadowverse",
+  "exe": "C:\\Games\\shadowverse.exe",
+  "tcp": "13560",
+  "app": 950
+ },
+ "skyforge": {
+  "name": "Skyforge",
+  "exe": "C:\\Games\\skyforge.exe",
+  "tcp": "9330-9340",
+  "app": 29
+ },
+ "slither-io": {
+  "name": "Slither.io",
+  "exe": "C:\\Games\\firefox.exe",
+  "tcp": "444",
+  "app": 3980
+ },
+ "songs-of-conquest": {
+  "name": "Songs of Conquest",
+  "exe": "C:\\Games\\SongsOfConquest.exe",
+  "tcp": "4000-5000",
+  "app": 4033
+ },
+ "soul-land-awakening-world": {
+  "name": "Soul Land: Awakening World",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "7000-8079, 8081-8442, 8444-8887, 8889-9000",
+  "app": 5881
+ },
+ "soul-saver-online": {
+  "name": "Soul Saver Online",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000, 15000-16000",
+  "app": 576
+ },
+ "speedway-challenge-2026": {
+  "name": "Speedway Challenge 2026",
+  "exe": "C:\\Games\\SC26.exe",
+  "tcp": "40100-42000",
+  "app": 5444,
+  "note": "its UDP is not routed yet"
+ },
+ "spiral-knights": {
+  "name": "Spiral Knights",
+  "exe": "C:\\Games\\java.exe",
+  "tcp": "47000-48000",
+  "app": 848
+ },
+ "star-conflict": {
+  "name": "Star Conflict",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "3000-4000",
+  "app": 1010,
+  "note": "its UDP is not routed yet"
+ },
+ "star-trek-online": {
+  "name": "Star Trek Online",
+  "exe": "C:\\Games\\gameclient.exe",
+  "tcp": "7000-8000",
+  "app": 282
+ },
+ "star-wars-battlefront-ii": {
+  "name": "Star Wars Battlefront II",
+  "exe": "C:\\Games\\starwarsbattlefrontii.exe",
+  "tcp": "25000-26000",
+  "app": 345
+ },
+ "starcraft-ii": {
+  "name": "StarCraft II",
+  "exe": "C:\\Games\\sc2.exe",
+  "tcp": "1119",
+  "app": 34
+ },
+ "storia-online": {
+  "name": "STORIA Online",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "4000-4010",
+  "app": 4767
+ },
+ "strife": {
+  "name": "Strife",
+  "exe": "C:\\Games\\strife.exe",
+  "tcp": "11000-12000",
+  "app": 99
+ },
+ "suicide-squad-kill-the-justice-league": {
+  "name": "Suicide Squad: Kill the Justice League",
+  "exe": "C:\\Games\\SuicideSquad_KTJL.exe",
+  "tcp": "9101",
+  "app": 6304,
+  "note": "its UDP is not routed yet"
+ },
+ "summoners-war": {
+  "name": "Summoners War",
+  "exe": "C:\\Games\\SummonersWar.exe",
+  "tcp": "11000-11099",
+  "app": 2665
+ },
+ "survivorroyale": {
+  "name": "SurvivorRoyale",
+  "exe": "C:\\Games\\sr.exe",
+  "tcp": "4100-5100",
+  "app": 133
+ },
+ "sword-art-online-fractured-daydream": {
+  "name": "SWORD ART ONLINE Fractured Daydream",
+  "exe": "C:\\Games\\SAOFD.exe",
+  "tcp": "8800",
+  "app": 2458,
+  "note": "its UDP is not routed yet"
+ },
+ "tales-of-tartarus": {
+  "name": "Tales Of Tartarus",
+  "exe": "C:\\Games\\_Tartaros.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000",
+  "app": 6376
+ },
+ "tales-of-wind": {
+  "name": "Tales of Wind",
+  "exe": "C:\\Games\\tow.exe",
+  "tcp": "30000-31000",
+  "app": 1225
+ },
+ "tank-force": {
+  "name": "Tank Force",
+  "exe": "C:\\Games\\tank force.exe",
+  "tcp": "4531",
+  "app": 1231
+ },
+ "the-elder-scrolls-online": {
+  "name": "The Elder Scrolls Online",
+  "exe": "C:\\Games\\eso.exe",
+  "tcp": "24100-24131, 24500-24507",
+  "app": 11
+ },
+ "the-etherscape": {
+  "name": "The Etherscape",
+  "exe": "C:\\Games\\The Etherscape.exe",
+  "tcp": "30124",
+  "app": 5883,
+  "note": "its UDP is not routed yet"
+ },
+ "the-midnight-walkers": {
+  "name": "The Midnight Walkers",
+  "exe": "C:\\Games\\ProjectMW-Win64-Shipping.exe",
+  "tcp": "3000",
+  "app": 2744,
+  "note": "its UDP is not routed yet"
+ },
+ "the-quinfall": {
+  "name": "The Quinfall",
+  "exe": "C:\\Games\\thequinfall.exe",
+  "tcp": "1333, 6060-6070",
+  "app": 2265,
+  "note": "its UDP is not routed yet"
+ },
+ "the-scouring": {
+  "name": "The Scouring",
+  "exe": "C:\\Games\\TheScouring.exe",
+  "tcp": "27000-28000",
+  "app": 3664
+ },
+ "tibia": {
+  "name": "Tibia",
+  "exe": "C:\\Games\\client.exe",
+  "tcp": "7171",
+  "app": 1
+ },
+ "tom-clancy-s-the-division": {
+  "name": "Tom Clancy's The Division",
+  "exe": "C:\\Games\\TheDivision.exe",
+  "tcp": "55000-55002",
+  "app": 39,
+  "note": "its UDP is not routed yet"
+ },
+ "tom-clancy-s-the-division-2": {
+  "name": "Tom Clancy's The Division 2",
+  "exe": "C:\\Games\\TheDivision2.exe",
+  "tcp": "13000, 27015, 51000, 55000, 55002",
+  "app": 225,
+  "note": "its UDP is not routed yet"
+ },
+ "torchlight-infinite": {
+  "name": "Torchlight Infinite",
+  "exe": "C:\\Games\\torchlight_infinite.exe",
+  "tcp": "1000-2000, 19100",
+  "app": 885,
+  "note": "its UDP is not routed yet"
+ },
+ "tournament-test": {
+  "name": "Tournament Test",
+  "exe": "C:\\Games\\FortniteClient-Win64-Shipping.exe",
+  "tcp": "22222",
+  "app": 2461,
+  "note": "its UDP is not routed yet"
+ },
+ "trackmania": {
+  "name": "Trackmania",
+  "exe": "C:\\Games\\Trackmania.exe",
+  "tcp": "2000-3000",
+  "app": 1318,
+  "note": "its UDP is not routed yet"
+ },
+ "tree-of-savior-m": {
+  "name": "Tree of Savior M",
+  "exe": "C:\\Games\\TreeOfSaviorM.exe",
+  "tcp": "8000-8050",
+  "app": 2692
+ },
+ "trove": {
+  "name": "Trove",
+  "exe": "C:\\Games\\trove.exe",
+  "tcp": "6560, 37000-38000",
+  "app": 127
+ },
+ "viking-rise": {
+  "name": "Viking Rise",
+  "exe": "C:\\Games\\VR.exe",
+  "tcp": "2020",
+  "app": 2862
+ },
+ "war-of-the-immortals": {
+  "name": "War of The Immortals",
+  "exe": "C:\\Games\\Game.exe",
+  "tcp": "30002",
+  "app": 1710,
+  "note": "its UDP is not routed yet"
+ },
+ "war-robots": {
+  "name": "War Robots",
+  "exe": "C:\\Games\\WarRobots.exe",
+  "tcp": "16000-16100, 26000-26100",
+  "app": 1414,
+  "note": "its UDP is not routed yet"
+ },
+ "war-rock": {
+  "name": "War Rock",
+  "exe": "C:\\Games\\WarRock.exe",
+  "tcp": "10000-10500",
+  "app": 4976
+ },
+ "warborne-above-ashes": {
+  "name": "Warborne Above Ashes",
+  "exe": "C:\\Games\\warborne.exe",
+  "tcp": "12345",
+  "app": 2770,
+  "note": "its UDP is not routed yet"
+ },
+ "warface": {
+  "name": "Warface",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "5222",
+  "app": 52,
+  "note": "its UDP is not routed yet"
+ },
+ "warhammer-40000-dawn-of-war": {
+  "name": "Warhammer 40000: Dawn of War",
+  "exe": "C:\\Games\\W40k.exe",
+  "tcp": "27000-28000",
+  "app": 3658
+ },
+ "warlode": {
+  "name": "Warlode",
+  "exe": "C:\\Games\\warlodeclient.bin",
+  "tcp": "30000-31000",
+  "app": 5174
+ },
+ "warpath": {
+  "name": "Warpath",
+  "exe": "C:\\Games\\Warpath.exe",
+  "tcp": "10000-10100",
+  "app": 2900
+ },
+ "wartale": {
+  "name": "Wartale",
+  "exe": "C:\\Games\\game.exe",
+  "tcp": "10251-10299",
+  "app": 1212
+ },
+ "weapons-of-war-awakening": {
+  "name": "Weapons of War Awakening",
+  "exe": "C:\\Games\\client.exe",
+  "tcp": "6713, 8885-8886",
+  "app": 5975
+ },
+ "windward-horizon": {
+  "name": "Windward Horizon",
+  "exe": "C:\\Games\\Windward Horizon.exe",
+  "tcp": "5000-5500",
+  "app": 3297
+ },
+ "world-of-sea-battle": {
+  "name": "World of Sea Battle",
+  "exe": "C:\\Games\\WorldOfSeaBattleClient.exe",
+  "tcp": "23000-24000",
+  "app": 2950
+ },
+ "world-of-tanks-heat": {
+  "name": "World of Tanks: HEAT",
+  "exe": "C:\\Games\\engine_launcher.exe",
+  "tcp": "27100",
+  "app": 5255,
+  "note": "its UDP is not routed yet"
+ },
+ "world-of-warcraft": {
+  "name": "World of Warcraft",
+  "exe": "C:\\Games\\wow.exe",
+  "tcp": "1119, 3700-3800",
+  "app": 5
+ },
+ "world-of-warcraft-classic": {
+  "name": "World of Warcraft Classic",
+  "exe": "C:\\Games\\wowclassic.exe",
+  "tcp": "1119, 3700-3800, 29500-29505",
+  "app": 6087
+ },
+ "world-of-warcraft-forever": {
+  "name": "World of Warcraft: Forever",
+  "exe": "C:\\Games\\wowforever.exe",
+  "tcp": "1119, 3700-3800",
+  "app": 6063
+ },
+ "world-of-warcraft-uae": {
+  "name": "World of Warcraft UAE",
+  "exe": "C:\\Games\\wow.exe",
+  "tcp": "1119, 3700-3800",
+  "app": 2662
+ },
+ "world-of-warcraft-warmane": {
+  "name": "World of Warcraft Warmane",
+  "exe": "C:\\Games\\wow.exe",
+  "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-8999",
+  "app": 3364
+ },
+ "world-war-z-aftermath": {
+  "name": "World War Z: Aftermath",
+  "exe": "C:\\Games\\wwzretail.exe",
+  "tcp": "11500-12000, 27000-28000",
+  "app": 1101,
+  "note": "its UDP is not routed yet"
+ },
+ "xdefiant": {
+  "name": "XDefiant",
+  "exe": "C:\\Games\\usf7.exe",
+  "tcp": "55002",
+  "app": 579,
+  "note": "its UDP is not routed yet"
+ },
+ "zula": {
+  "name": "Zula",
+  "exe": "C:\\Games\\zula.exe",
+  "tcp": "27000-27100",
+  "app": 122
+ }
+}

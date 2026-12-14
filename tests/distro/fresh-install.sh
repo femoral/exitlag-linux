@@ -13,7 +13,8 @@ fail() {
   exit 1
 }
 ok() { echo "ok: $*"; }
-Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 &
+# no MIT-SHM: the sandbox has its own IPC namespace (docs/internals.md, Running under Wine)
+Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp -extension MIT-SHM >/dev/null 2>&1 &
 sleep 2
 cp -r /src ~/exitlag-linux && cd ~/exitlag-linux || exit 1
 echo "$(wine --version), $(x86_64-w64-mingw32-gcc --version | head -n1)"

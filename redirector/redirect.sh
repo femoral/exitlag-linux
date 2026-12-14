@@ -7,7 +7,8 @@
 #   redirector/redirect.sh --remove   only remove a leftover rule
 #
 # Environment:
-#   EXITLAG_GAMES       comma-separated game ids from redirector/games.json (default: poe2)
+#   EXITLAG_GAMES       comma-separated game ids from redirector/games.json or games-catalog.json
+#                       (default: poe2; exitlag-redirect.py --list finds them)
 #   EXITLAG_GAMES_FILE  optional extra game definitions, same format as games.json
 #   EXITLAG_UID         whose sockets are captured (default: the invoking user — the game runs as you)
 #

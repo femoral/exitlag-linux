@@ -16,7 +16,8 @@ process. For each one:
 ExitLag also checks that the original connection still exists in the system TCP table: it does,
 because the game's own socket keeps (game address -> original destination) under NAT.
 
-Games: games.json next to this file, plus --games-file. Must not be subject to the redirect itself:
+Games: games-catalog.json (generated from ExitLag's catalog by gen-games.py) and games.json (checked
+by hand, wins) next to this file, plus --games-file; --list searches them. Must not be subject to the redirect itself:
 the rule matches only the game user's sockets, and this runs as another user (root under
 redirect.sh, a dynamic user under the NixOS module).
 """
@@ -35,7 +36,9 @@ import time
 from dataclasses import dataclass
 
 SO_ORIGINAL_DST = 80
-GAMES_FILE = pathlib.Path(__file__).resolve().with_name("games.json")
+HERE = pathlib.Path(__file__).resolve().parent
+# generated from ExitLag's catalog (gen-games.py), then the hand-checked entries, which win
+GAMES_FILES = (HERE / "games-catalog.json", HERE / "games.json")
 NFT_TABLE = "exitlag_redirect"
 log = logging.getLogger("exitlag-redirect")
 
@@ -66,15 +69,23 @@ def parse_ports(text):
     return tuple(ranges)
 
 
-def load_games(ids, files=()):
-    """The games named in `ids`, in that order, from games.json and then `files` (later wins)."""
+def read_catalog(files=()):
+    """All game definitions: games-catalog.json, games.json, then `files` (later wins)."""
     catalog = {}
-    for f in (GAMES_FILE, *files):
-        catalog.update(json.loads(pathlib.Path(f).read_text()))
+    for f in (*GAMES_FILES, *files):
+        f = pathlib.Path(f)
+        if f.exists() or f not in GAMES_FILES:
+            catalog.update(json.loads(f.read_text()))
+    return catalog
+
+
+def load_games(ids, files=()):
+    """The games named in `ids`, in that order (see read_catalog)."""
+    catalog = read_catalog(files)
     games = []
     for n, gid in enumerate(ids):
         if gid not in catalog:
-            raise SystemExit(f"unknown game {gid!r}; known: {', '.join(sorted(catalog))}")
+            raise SystemExit(f"unknown game {gid!r}; find its id with --list <part of its name>")
         g = catalog[gid]
         try:
             dest = ipaddress.IPv4Network(g["dest"]) if g.get("dest") else None
@@ -82,6 +93,14 @@ def load_games(ids, files=()):
         except (KeyError, ValueError) as e:
             raise SystemExit(f"game {gid!r}: {e}")
     return games
+
+
+def list_games(catalog, text):
+    text = text.lower()
+    for gid, g in sorted(catalog.items()):
+        if text in gid or text in g.get("name", "").lower():
+            note = g.get("note")
+            print(f"{gid:32} {g.get('name', '')[:40]:40} tcp {g['tcp']}" + (f"  ({note})" if note else ""))
 
 
 def nft_ruleset(games, user, listen_port):
@@ -247,8 +266,13 @@ async def main():
     ap.add_argument("--listen", type=hostport, default=("127.0.0.1", 47801), help="redirect target (default 127.0.0.1:47801)")
     ap.add_argument("--shim", type=hostport, default=("127.0.0.1", 47800), help="nfapi shim control port (default 127.0.0.1:47800)")
     ap.add_argument("--print-nft", metavar="USER", help="print the nftables ruleset redirecting USER's sockets, then exit")
+    ap.add_argument("--list", nargs="?", const="", metavar="TEXT",
+                    help="list the known games (whose id or name contains TEXT), then exit")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args()
+    if args.list is not None:
+        list_games(read_catalog(args.games_file), args.list)
+        return
     args.games = load_games([g for g in args.games.split(",") if g], args.games_file)
     if not args.games:
         raise SystemExit("no games selected")

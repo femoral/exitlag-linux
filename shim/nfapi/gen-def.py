@@ -8,7 +8,8 @@ mapped to the C function shim_<plain name> (e.g. ?nf_init@nfapi@@YA...Z -> shim_
   gen-def.py --check <nfapi.def> <nfapi.c>       check the committed list against nfapi.c
                                                  (standard library only; every build)
 
-Both fail if nfapi.c does not define one of the functions, so an ExitLag update that imports
+Generating refuses a packed ExitLag.exe (5.25 on: Themida), whose import table does not list its
+imports. Both fail if nfapi.c does not define one of the functions, so an ExitLag update that imports
 something new is caught at build time instead of as a Wine "unimplemented function" crash.
 """
 import re
@@ -44,6 +45,13 @@ def generate(exe, src, out):
     import pefile
 
     pe = pefile.PE(exe, fast_load=True)
+    packed = [s.Name.rstrip(b"\0").decode() for s in pe.sections if s.Name.rstrip(b"\0") in (b".themida", b".winlice")]
+    if packed:
+        # The import table is the packer's stub (one function per DLL); the real imports are resolved
+        # at start. A function the shim lacks then shows as "An Error has ocurred while loading
+        # imports. Wrong DLL present." (docs/upgrading.md, step 3).
+        sys.exit(f"{exe}: packed ({packed[0]} section), its import table hides what it uses from "
+                 f"nfapi.dll; {out} is left as it is")
     pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
     names = []
     for d in pe.DIRECTORY_ENTRY_IMPORT:

@@ -41,7 +41,9 @@ start() {
 printf '%s %s\n' "\$(date +%T)" "\$1" >> "$STATE/logs/headless-urls.log"
 EOF
   chmod +x "$RUN/xdg-open"
-  PATH=${xkb%/*}:$PATH setsid "$xvfb" ":$DISPLAY_NUM" -nolisten tcp -screen 0 "${SCREEN}x24" \
+  # no MIT-SHM: the sandbox has its own IPC namespace, so the X server cannot attach Wine's shared
+  # memory (ExitLag 5.25 dies on "BadValue … X_ShmPutImage"; docs/internals.md, Running under Wine)
+  PATH=${xkb%/*}:$PATH setsid "$xvfb" ":$DISPLAY_NUM" -nolisten tcp -extension MIT-SHM -screen 0 "${SCREEN}x24" \
     >/dev/null 2>&1 &
   echo $! >"$RUN/pids"
   sleep 2

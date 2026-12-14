@@ -8,7 +8,8 @@
 #
 #   --user        whose game connections are redirected and who may start/stop the unit
 #                 (default: the user running sudo)
-#   --games       game ids from redirector/games.json (default: poe2)
+#   --games       game ids from redirector/games.json or games-catalog.json (default: poe2;
+#                 exitlag-redirect.py --list finds them)
 #   --games-file  extra game definitions, same format as games.json
 #
 # What it installs (re-run it after updating the repo or to change the games):
@@ -63,7 +64,7 @@ nft=$(need nft nftables)
 args=(-I "$LIB/exitlag-redirect.py" --games "$games")
 
 install -d -m 0755 "$LIB"
-install -m 0644 "$here/exitlag-redirect.py" "$here/games.json" "$LIB/"
+install -m 0644 "$here/exitlag-redirect.py" "$here/games.json" "$here/games-catalog.json" "$LIB/"
 if [[ -n $games_file ]]; then
   install -m 0644 "$games_file" "$LIB/extra-games.json"
   args+=(--games-file "$LIB/extra-games.json")

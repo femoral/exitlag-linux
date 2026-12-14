@@ -3,12 +3,14 @@
     "name": "Path of Exile 2",
     "exe": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Path of Exile 2\\PathOfExileSteam.exe",
     "tcp": "13000-13400, 21200-21400",
+    "app": 2575,
     "source": "ExitLag app #2575, rules in docs/versions/5.24.0.md"
   },
   "mabinogi": {
     "name": "Mabinogi",
     "exe": "C:\\Nexon\\Library\\mabinogi\\appdata\\client.exe",
     "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000, 11000-11100",
+    "app": 135,
     "source": "ExitLag app #135, rules in docs/versions/5.24.0.md"
   }
 }
