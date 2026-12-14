@@ -2,7 +2,7 @@
 
 Runs the ExitLag Windows client under Wine and routes Path of Exile 2 (Proton) through its relays.
 ExitLag's NetFilter SDK driver is replaced by our **shim** (`nfapi.dll` in the Wine prefix), which a
-Linux **redirector** feeds with the game's connections. Working on ExitLag 5.25.0 (Themida-packed) and 5.24.0. User-facing
+Linux **redirector** feeds with the game's connections. Working on ExitLag 5.25.0 (Themida-packed); the shim follows the newest build only. User-facing
 setup: `README.md`.
 
 ## Vocabulary

@@ -5,7 +5,7 @@
 Run the [ExitLag](https://www.exitlag.com) Windows client on Linux and route your games'
 connections through it, as you would on Windows.
 
-**Status:** working with ExitLag 5.25.0 (and 5.24.0) and Path of Exile 2 (Steam/Proton). Other games that
+**Status:** working with ExitLag 5.25.0 and Path of Exile 2 (Steam/Proton). Other games that
 connect over TCP can be added ([Configure a game](#configure-a-game)); games that play over UDP
 are not supported yet.
 
@@ -50,7 +50,7 @@ details: [`docs/internals.md`](docs/internals.md).
 - Linux on x86_64, with an X11 display (Xorg, or XWayland on a Wayland desktop: KDE, GNOME,
   Hyprland, … all provide it).
 - An ExitLag account, and its Windows installer (`SetupExitLag-<version>-x64.exe`), downloaded from
-  your account on exitlag.com. Tested with 5.25.0 and 5.24.0.
+  your account on exitlag.com. Tested with 5.25.0.
 - These packages (exact commands per distribution below):
 
   | Package | Why |

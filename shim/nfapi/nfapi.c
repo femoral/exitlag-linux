@@ -179,6 +179,7 @@ static void live_drop(ENDPOINT_ID id)
 
 typedef DWORD(WINAPI *get_tcp_table_fn)(PVOID, PDWORD, BOOL, ULONG, TCP_TABLE_CLASS, ULONG);
 static get_tcp_table_fn o_GetExtendedTcpTable;
+static void *g_tcp_tramp; /* fix_exports' trampoline to w_GetExtendedTcpTable, if any */
 
 static DWORD WINAPI w_GetExtendedTcpTable(PVOID out, PDWORD size, BOOL order, ULONG af, TCP_TABLE_CLASS cls,
                                           ULONG reserved)
@@ -245,6 +246,8 @@ static void hook_tcp_table(void)
             if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal)) continue;
             IMAGE_IMPORT_BY_NAME *ibn = (void *)(exe + names->u1.AddressOfData);
             if (strcmp((char *)ibn->Name, "GetExtendedTcpTable")) continue;
+            if (iat->u1.Function == (ULONG_PTR)w_GetExtendedTcpTable || (g_tcp_tramp && iat->u1.Function == (ULONG_PTR)g_tcp_tramp))
+                return; /* already ours (nf_init again): taking it as the original would recurse */
             DWORD old;
             VirtualProtect(&iat->u1.Function, sizeof(void *), PAGE_READWRITE, &old);
             o_GetExtendedTcpTable = (get_tcp_table_fn)iat->u1.Function;
@@ -264,9 +267,9 @@ static void hook_tcp_table(void)
  * the loaded DLLs' export tables, and refuse to run when one is missing ("An Error has ocurred while
  * loading imports. Wrong DLL present."). Wine lacks a few functions ExitLag imports. This DLL is in
  * the packed exe's (stub) import table, so its DllMain runs before the unpacker: fix_exports()
- * rebuilds the export table of each DLL below, adding the missing names (pointing at a stub that fails
- * with ERROR_NOT_SUPPORTED) and redirecting existing ones (GetExtendedTcpTable -> the zombie-check
- * wrapper above, since a packed exe has no import table for hook_tcp_table to patch).
+ * rebuilds the export table of each DLL below, adding the names it lacks (pointing at a stub that
+ * fails with ERROR_NOT_SUPPORTED; a function Wine has is left alone) and redirecting GetExtendedTcpTable
+ * to the zombie-check wrapper above (a packed exe has no import table for hook_tcp_table to patch).
  * The export table is rebuilt in memory allocated just above the DLL's image (RVAs are 32-bit);
  * no code bytes are changed.
  */
@@ -320,6 +323,7 @@ static void fix_exports(const char *dll, const struct export_fix *fix, int nfix)
         for (DWORD i = 0; i < nn; i++)
             if (!strcmp((char *)base + names[i], fix[k].name)) { at[k] = ords[i]; break; }
         if (at[k] < 0) { missing++; strsz += strlen(fix[k].name) + 1; }
+        else if (!fix[k].orig) at[k] = -2; /* Wine has it: keep Wine's, only add what is missing */
     }
     for (DWORD i = 0; i < nf; i++) /* forwarders ("dll.func") must stay inside the directory's range */
         if (funcs[i] >= lo && funcs[i] < hi) strsz += strlen((char *)base + funcs[i]) + 1;
@@ -345,13 +349,17 @@ static void fix_exports(const char *dll, const struct export_fix *fix, int nfix)
     }
     for (DWORD i = 0; i < nn; i++) { pairs[2 * i] = names[i]; pairs[2 * i + 1] = ords[i]; }
     DWORD added = 0;
+    int redirected = 0;
     for (int k = 0; k < nfix; k++) {
         unsigned char *t = blk + 16 * k;
         t[0] = 0xff; t[1] = 0x25; memset(t + 2, 0, 4); /* jmp [rip+0] */
         memcpy(t + 6, &fix[k].fn, 8);
+        if (at[k] == -2) continue;
         if (at[k] >= 0) {
-            if (fix[k].orig) *fix[k].orig = (void *)GetProcAddress((HMODULE)base, fix[k].name);
+            *fix[k].orig = (void *)GetProcAddress((HMODULE)base, fix[k].name);
             nfuncs[at[k]] = RVA(t);
+            if (fix[k].fn == (void *)w_GetExtendedTcpTable) g_tcp_tramp = t;
+            redirected++;
         } else {
             size_t n = strlen(fix[k].name) + 1;
             memcpy(s, fix[k].name, n);
@@ -382,7 +390,7 @@ static void fix_exports(const char *dll, const struct export_fix *fix, int nfix)
     dd->Size = (DWORD)(blk + total - (unsigned char *)nd);
     VirtualProtect(dd, sizeof *dd, old, &old);
 #undef RVA
-    shimlog("%s: %lu exports added, %d redirected", dll, (unsigned long)added, nfix - missing);
+    shimlog("%s: %lu exports added, %d redirected", dll, (unsigned long)added, redirected);
 }
 
 static int parse_v4(const char *ip, unsigned port, unsigned char out[28])
@@ -506,17 +514,20 @@ static void catalog(SOCKET c)
     enum { CHUNK = 1 << 20 };
     unsigned long long *buf = malloc(CHUNK);
     if (!buf) return;
-    int sent = 0;
+    /* one thread serves every control client: a reader that stops reading must not stall the rest */
+    DWORD tmo = 5000;
+    setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, (const char *)&tmo, sizeof tmo);
+    int sent = 0, broken = 0;
     unsigned char *addr = 0;
     MEMORY_BASIC_INFORMATION mbi;
-    while (VirtualQuery(addr, &mbi, sizeof mbi) == sizeof mbi) {
+    while (!broken && VirtualQuery(addr, &mbi, sizeof mbi) == sizeof mbi) {
         unsigned char *base = mbi.BaseAddress, *end = base + mbi.RegionSize;
         if (mbi.State == MEM_COMMIT && mbi.Type == MEM_PRIVATE && !(mbi.Protect & PAGE_GUARD) &&
             (mbi.Protect & 0xff) == PAGE_READWRITE) {
-            for (unsigned char *at = base; at < end; at += CHUNK) {
+            for (unsigned char *at = base; at < end && !broken; at += CHUNK - 16) { /* overlap: no anchor is split */
                 size_t n = (size_t)(end - at) < CHUNK ? (size_t)(end - at) : CHUNK;
                 if (!mem_read(at, buf, n)) continue;
-                for (size_t i = 0; i + 1 < n / 8; i++) {
+                for (size_t i = 0; i + 1 < n / 8 && !broken; i++) {
                     if (buf[i] != 0x20 || buf[i + 1] != 0x2f) continue;
                     unsigned char *S = at + 8 * (i + 2);
                     char *script = read_msvc_str(S, 1 << 20);
@@ -538,9 +549,13 @@ static void catalog(SOCKET c)
                             o += (size_t)sprintf(line + o, ",\"script\":");
                             o += json_str(line + o, script);
                             line[o++] = '}'; line[o++] = '\n';
-                            for (size_t w = 0; w < o;) { int r = send(c, line + w, (int)(o - w), 0); if (r <= 0) break; w += (size_t)r; }
+                            for (size_t w = 0; w < o;) {
+                                int r = send(c, line + w, (int)(o - w), 0);
+                                if (r <= 0) { broken = 1; break; }
+                                w += (size_t)r;
+                            }
                             free(line);
-                            sent++;
+                            if (!broken) sent++;
                         }
                     }
                     free(cat); free(name); free(script);
@@ -550,8 +565,8 @@ static void catalog(SOCKET c)
         addr = end;
         if (addr < base) break;
     }
-    free(buf);
-    shimlog("catalog: %d app records sent", sent);
+    free(buf); /* the timeout stays on this client: the "end" reply after this must not block either */
+    shimlog("catalog: %d app records sent%s", sent, broken ? " (client stopped reading)" : "");
 }
 
 /*

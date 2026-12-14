@@ -8,10 +8,13 @@ Output: one entry per game the redirector can capture by port, keyed by an id ma
 Entries already in games.json (hand-checked, matched by their "app" number) are left out.
 
 From a game's rule script (language in docs/internals.md, "App rule scripts"):
-  exe  a process name from `DEFINE { game: … }`, the first that is no wildcard and not Steam or a
-       browser (a wildcard `*` is dropped: it matches empty)
+  exe  a process name from `DEFINE { game: … }`: the first that is no wildcard and not Steam or a
+       browser if there is one (a wildcard `*` is dropped: it matches empty). ExitLag applies the
+       same rules to every name in the list.
   tcp  the remote ports of every PROXIFY rule for TCP or any protocol that applies to $game, minus
-       ports an earlier unconditional PASS already let through, minus COMMON_PORTS
+       ports an earlier unconditional PASS already let through, minus COMMON_PORTS. Ports that
+       only rules under a "[label]" (an optional part, e.g. the login/launcher option) proxify are
+       named in the entry's "note".
 A game is left out when a TCP rule names no ports and no hosts (all of the process's TCP: the
 redirector selects connections by port for the whole user, so it would capture everything), when its
 ports span more than MAX_PORTS, or when it plays over UDP only. Rules for any port to some hosts
@@ -80,10 +83,10 @@ def game_entry(app):
         files = rule["fields"].get("file")
         return not files or any(f == "$game" or f.lower() in names for f in files)
 
-    tcp, passed, all_ports, udp, missed = set(), set(), False, False, []
+    tcp, passed, all_ports, udp, missed, optional = set(), set(), False, False, [], set()
     for r in filter(for_game, rules):
         f, tcp_rule = r["fields"], r["proto"] in ("TCP", None)
-        if r["action"] == "PROXIFY" and r["proto"] == "UDP":
+        if r["action"] == "PROXIFY" and r["proto"] in ("UDP", None):  # no protocol: TCP and UDP
             udp = True
         if r["action"] == "PASS" and tcp_rule and set(f) <= {"file", "remote_port"}:
             for lo, hi in port_list(f.get("remote_port", [])) or []:
@@ -100,18 +103,25 @@ def game_entry(app):
             if ranges is None:
                 return None, "unreadable ports"
             for lo, hi in ranges:
-                tcp.update(p for p in range(lo, hi + 1) if p not in passed)
+                new = {p for p in range(lo, hi + 1) if p not in passed}
+                (optional if r["label"] else tcp).update(new)
     if all_ports:
         return None, "all TCP ports of the process"
+    optional -= tcp  # ports only a "[launcher]"-style part proxifies
+    tcp |= optional
     tcp -= COMMON_PORTS
+    optional -= COMMON_PORTS
     if not tcp:
-        return None, "UDP only" if udp else ("only host-limited TCP rules" if missed else "no TCP rule")
+        return None, "only host-limited TCP rules" if missed else ("UDP only" if udp else "no TCP rule")
     if len(tcp) > MAX_PORTS:
         return None, f"more than {MAX_PORTS} ports"
     # any name in the list gets the same rules; prefer the game's own over shared programs
     exe = min(procs, key=lambda p: ("*" in p, p.lower() in SHARED_PROCS)).replace("*", "")
     entry = {"name": app["name"], "exe": "C:\\Games\\" + exe, "tcp": ranges_text(tcp), "app": app["id"]}
     notes = []  # not "udp": that key will hold UDP ports like "tcp" once UDP is routed
+    if optional:
+        notes.append(f"ports {ranges_text(optional)} only with an optional part of ExitLag's rules "
+                     "(e.g. its login/launcher option)")
     if udp:
         notes.append("its UDP is not routed yet")
     if missed:
@@ -162,7 +172,8 @@ def main():
             continue
         gid = slug(app["name"])
         if gid in out or gid in curated:
-            gid = f"{gid}-{app['id']}"
+            gid = f"{gid}-{app['id']}"  # app ids are unique, and no slug ends in one by chance:
+        assert gid not in out and gid not in curated, gid  # checked, not assumed
         out[gid] = entry
     with open(sys.argv[2], "w") as f:
         json.dump(dict(sorted(out.items())), f, indent=1, ensure_ascii=False)
