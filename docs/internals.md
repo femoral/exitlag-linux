@@ -142,7 +142,7 @@ Sandbox, display and URL bridge are described at the top of `scripts/common.sh`.
   its pid for the zombie check. Overlapping ports go to the first game. TCP only: UDP is not wired
   (neither the shim's UDP calls nor a UDP path in the redirector).
 - **Game definitions:** `redirector/games.json` (checked by hand) and `redirector/games-catalog.json`
-  (generated from the catalog, about 11% of its games). Capture is by port for all of the user's
+  (generated from the catalog). Capture is by port for all of the user's
   programs, so a game whose rules proxify every TCP port, or a huge range, is left out: capturing it
   would hand all of the user's traffic to ExitLag as that game. Covering those needs per-process
   capture (e.g. nftables `socket cgroupv2` with the game started in its own cgroup).
@@ -151,8 +151,8 @@ Sandbox, display and URL bridge are described at the top of `scripts/common.sh`.
 
 ## The app catalog and its rule scripts
 
-At sign-in ExitLag downloads its catalog of apps (2915 in 5.25, 2694 of them games) and keeps one
-record per app: id, category (`Game`, `Launcher`, `Browser`, …), name, search keywords, icon URL, a
+At sign-in ExitLag downloads its catalog of apps (thousands, most of them games; counts per build in
+`docs/versions/`) and keeps one record per app: id, category (`Game`, `Launcher`, `Browser`, …), name, search keywords, icon URL, a
 hash, and the app's **rule script**. The shim's `catalog` command finds the records by their layout
 (`docs/versions/<version>.md`) and lists them; `redirector/gen-games.py` turns the scripts into
 redirector entries (`redirector/games-catalog.json`). The records stay in memory after a sign-out.
@@ -175,7 +175,7 @@ PROXIFY TCP VIA 1 TCP { file: $game; domain_name: *.login.example.com; remote_po
   `remote_ip` (CIDR), `remote_dc`.
 - Process names are basenames, `\ ` escapes a space, `*` is a wildcard. `DEFINE` names besides
   `game`: `launcher`, `browser`, `anticheat`, `client`, `lobby`, …
-- 1134 games proxify every TCP port of the process (`PROXIFY TCP { file: $game; }`), 835 only UDP:
+- Many games proxify every TCP port of the process (`PROXIFY TCP { file: $game; }`) or only UDP:
   neither can be captured by port (see "Linux side").
 
 ## Other observations

@@ -93,7 +93,7 @@ in
         }
       );
       default = { };
-      description = "Game definitions in addition to redirector/games.json (same fields).";
+      description = "Game definitions in addition to redirector/games.json and games-catalog.json (same fields).";
     };
   };
 

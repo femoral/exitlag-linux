@@ -21,19 +21,22 @@
   "name": "Agma.io",
   "exe": "C:\\Games\\firefox.exe",
   "tcp": "456",
-  "app": 277
+  "app": 277,
+  "note": "its UDP is not routed yet"
  },
  "aion-2-kr": {
   "name": "Aion 2 KR",
   "exe": "C:\\Games\\aion2.exe",
   "tcp": "13000-14000",
-  "app": 4122
+  "app": 4122,
+  "note": "ports 13700 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "aion-2-tw": {
   "name": "Aion 2 TW",
   "exe": "C:\\Games\\aion2.exe",
   "tcp": "13328, 13700",
-  "app": 5570
+  "app": 5570,
+  "note": "its UDP is not routed yet"
  },
  "aion-america": {
   "name": "Aion America",
@@ -58,7 +61,8 @@
   "name": "ArcheAge RU",
   "exe": "C:\\Games\\archeage.exe",
   "tcp": "1237, 1239, 1250",
-  "app": 3659
+  "app": 3659,
+  "note": "its UDP is not routed yet"
  },
  "arknights-endfield": {
   "name": "Arknights Endfield",
@@ -71,7 +75,7 @@
   "exe": "C:\\Games\\arma3_x64.exe",
   "tcp": "8058, 8124, 10042",
   "app": 256,
-  "note": "its UDP is not routed yet"
+  "note": "ports 8058, 8124, 10042 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "arthdal": {
   "name": "Arthdal",
@@ -83,13 +87,15 @@
   "name": "Assault Fire",
   "exe": "C:\\Games\\tgame.exe",
   "tcp": "65000",
-  "app": 182
+  "app": 182,
+  "note": "its UDP is not routed yet"
  },
  "astral-tale": {
   "name": "Astral Tale",
   "exe": "C:\\Games\\game.bin",
   "tcp": "5500-5600, 6100-6600",
-  "app": 1797
+  "app": 1797,
+  "note": "ports 5500-5600 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "aura-kingdom": {
   "name": "Aura Kingdom",
@@ -108,14 +114,14 @@
   "exe": "C:\\Games\\bf1.exe",
   "tcp": "17000-18000, 44325",
   "app": 1504,
-  "note": "its UDP is not routed yet"
+  "note": "ports 17000-18000, 44325 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "battlefieldtm-6": {
   "name": "Battlefield™ 6",
   "exe": "C:\\Games\\bf6event.exe",
   "tcp": "15000-15999",
   "app": 3607,
-  "note": "its UDP is not routed yet"
+  "note": "ports 15000-15999 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "battles-for-glory-2": {
   "name": "Battles for Glory 2",
@@ -160,13 +166,15 @@
   "name": "Blade & Soul 2",
   "exe": "C:\\Games\\b2.exe",
   "tcp": "10100, 10200, 61101",
-  "app": 590
+  "app": 590,
+  "note": "ports 10200, 61101 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "block-n-load": {
   "name": "Block N Load",
   "exe": "C:\\Games\\blocknload.exe",
   "tcp": "28102",
-  "app": 63
+  "app": 63,
+  "note": "its UDP is not routed yet"
  },
  "blockade": {
   "name": "BLOCKADE",
@@ -208,7 +216,8 @@
   "name": "Bronson",
   "exe": "C:\\Games\\tibia.exe",
   "tcp": "7100-7300",
-  "app": 102
+  "app": 102,
+  "note": "its UDP is not routed yet"
  },
  "brown-dust-2": {
   "name": "Brown Dust 2",
@@ -226,104 +235,106 @@
   "name": "Cabal Revolution",
   "exe": "C:\\Games\\gamesicore.exe",
   "tcp": "15300-15310, 15555, 38121, 45760, 62001",
-  "app": 1232
+  "app": 1232,
+  "note": "its UDP is not routed yet"
  },
  "call-of-duty-4": {
   "name": "Call of Duty 4",
   "exe": "C:\\Games\\iw3mp.exe",
   "tcp": "1119, 3724",
   "app": 1008,
-  "note": "its UDP is not routed yet"
+  "note": "ports 1119, 3724 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "call-of-duty-black-ops": {
   "name": "Call of Duty: Black Ops",
   "exe": "C:\\Games\\blackopsmp.exe",
   "tcp": "1119, 3724",
   "app": 1355,
-  "note": "its UDP is not routed yet"
+  "note": "ports 1119, 3724 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "call-of-duty-black-ops-2": {
   "name": "Call of Duty: Black Ops 2",
   "exe": "C:\\Games\\t6mp.exe",
   "tcp": "1119, 3724",
   "app": 1356,
-  "note": "its UDP is not routed yet"
+  "note": "ports 1119, 3724 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "call-of-duty-black-ops-3": {
   "name": "Call of Duty: Black Ops 3",
   "exe": "C:\\Games\\blackops3.exe",
   "tcp": "1119, 3724",
   "app": 503,
-  "note": "its UDP is not routed yet"
+  "note": "ports 1119, 3724 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "call-of-duty-black-ops-4": {
   "name": "Call of Duty: Black Ops 4",
   "exe": "C:\\Games\\BlackOps4.exe",
   "tcp": "1119",
   "app": 186,
-  "note": "its UDP is not routed yet"
+  "note": "ports 1119 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "call-of-duty-black-ops-6": {
   "name": "Call of Duty: Black Ops 6",
   "exe": "C:\\Games\\cod.exe",
   "tcp": "1119, 3074, 3724",
   "app": 2388,
-  "note": "its UDP is not routed yet"
+  "note": "ports 1119, 3074, 3724 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "call-of-duty-black-ops-7": {
   "name": "Call of Duty: Black Ops 7",
   "exe": "C:\\Games\\cod.exe",
   "tcp": "1119, 3074, 3724",
   "app": 3883,
-  "note": "its UDP is not routed yet"
+  "note": "ports 1119, 3074, 3724 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "call-of-duty-black-ops-cold-war": {
   "name": "Call of Duty: Black Ops Cold War",
   "exe": "C:\\Games\\BlackOpsColdWar.exe",
   "tcp": "1119, 3724",
   "app": 464,
-  "note": "its UDP is not routed yet"
+  "note": "ports 1119, 3724 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "call-of-duty-modern-warfare": {
   "name": "Call of Duty: Modern Warfare",
   "exe": "C:\\Games\\ModernWarfare.exe",
   "tcp": "1119, 3724",
   "app": 293,
-  "note": "its UDP is not routed yet"
+  "note": "ports 1119, 3724 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "call-of-duty-modern-warfare-4": {
   "name": "Call of Duty: Modern Warfare 4",
   "exe": "C:\\Games\\cod26-cod.exe",
   "tcp": "1119, 3074, 3724",
   "app": 5842,
-  "note": "its UDP is not routed yet"
+  "note": "ports 1119, 3074, 3724 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "call-of-duty-mwii-mwiii": {
   "name": "Call Of Duty: MWII | MWIII",
   "exe": "C:\\Games\\cod22-cod.exe",
   "tcp": "1119, 3074, 3724",
   "app": 957,
-  "note": "its UDP is not routed yet"
+  "note": "ports 1119, 3074, 3724 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "call-of-duty-vanguard": {
   "name": "Call of Duty: Vanguard",
   "exe": "C:\\Games\\Vanguard.exe",
   "tcp": "1119, 3724",
   "app": 606,
-  "note": "its UDP is not routed yet"
+  "note": "ports 1119, 3724 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "call-of-duty-warzone": {
   "name": "Call of Duty: Warzone",
   "exe": "C:\\Games\\cod.exe",
   "tcp": "1119, 3074, 3724",
   "app": 2512,
-  "note": "its UDP is not routed yet"
+  "note": "ports 1119, 3074, 3724 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "carx-drift-racing-online": {
   "name": "CarX Drift Racing Online",
   "exe": "C:\\Games\\drift racing online.exe",
   "tcp": "9097, 9900-9999",
-  "app": 911
+  "app": 911,
+  "note": "ports 9097 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "chaos-w": {
   "name": "Chaos W",
@@ -341,13 +352,15 @@
   "name": "Chronicles of Arcadia",
   "exe": "C:\\Games\\Client.exe",
   "tcp": "16401-16500, 21002",
-  "app": 1966
+  "app": 1966,
+  "note": "ports 16401, 21002 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "cloud-pirates": {
   "name": "Cloud Pirates",
   "exe": "C:\\Games\\pirates.exe",
   "tcp": "9341-9343",
-  "app": 88
+  "app": 88,
+  "note": "its UDP is not routed yet"
  },
  "cod-china-mwiii-mwii-wz": {
   "name": "COD China: MWIII | MWII | WZ",
@@ -360,7 +373,8 @@
   "name": "Continent of the Ninth Seal",
   "exe": "C:\\Games\\c9.exe",
   "tcp": "10500-10600",
-  "app": 79
+  "app": 79,
+  "note": "its UDP is not routed yet"
  },
  "cozy-island": {
   "name": "Cozy Island",
@@ -372,14 +386,15 @@
   "name": "CrisisX",
   "exe": "C:\\Games\\CrisisX.exe",
   "tcp": "19000-19999",
-  "app": 6371
+  "app": 6371,
+  "note": "its UDP is not routed yet"
  },
  "crystal-saga": {
   "name": "Crystal Saga",
   "exe": "C:\\Games\\R2Client.exe",
   "tcp": "999",
   "app": 2777,
-  "note": "not routed: any port to log2.r2games.com, login.cs.r2games.com"
+  "note": "its UDP is not routed yet; not routed: any port to log2.r2games.com, login.cs.r2games.com"
  },
  "dark-age-of-camelot": {
   "name": "Dark Age of Camelot",
@@ -422,7 +437,7 @@
   "exe": "C:\\Games\\deadlock.exe",
   "tcp": "27000-27500",
   "app": 2143,
-  "note": "its UDP is not routed yet"
+  "note": "ports 27000-27500 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "defiance": {
   "name": "Defiance",
@@ -440,13 +455,15 @@
   "name": "Diablo Immortal",
   "exe": "C:\\Games\\diabloimmortal.exe",
   "tcp": "4000-4300",
-  "app": 812
+  "app": 812,
+  "note": "its UDP is not routed yet"
  },
  "diablo-iv": {
   "name": "Diablo IV",
   "exe": "C:\\Games\\diablo iv.exe",
   "tcp": "1119, 6110-6120, 28800-28999, 54500-54600",
-  "app": 1204
+  "app": 1204,
+  "note": "ports 1119 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "diablo-iv-china": {
   "name": "Diablo IV China",
@@ -458,7 +475,8 @@
   "name": "Diep.io",
   "exe": "C:\\Games\\firefox.exe",
   "tcp": "444",
-  "app": 4325
+  "app": 4325,
+  "note": "its UDP is not routed yet"
  },
  "dislyte": {
   "name": "Dislyte",
@@ -482,7 +500,8 @@
   "name": "Don't Panic It is Just Turbulence",
   "exe": "C:\\Games\\Don't Panic! It is Just Turbulence.exe",
   "tcp": "27000-28000",
-  "app": 5101
+  "app": 5101,
+  "note": "its UDP is not routed yet"
  },
  "douluo-continent": {
   "name": "Douluo Continent",
@@ -512,7 +531,8 @@
   "name": "Drakantos",
   "exe": "C:\\Games\\rpgclient.exe",
   "tcp": "4541, 7000-7099",
-  "app": 3526
+  "app": 3526,
+  "note": "ports 4541 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "dual-universe": {
   "name": "Dual Universe",
@@ -542,7 +562,8 @@
   "name": "Elsword",
   "exe": "C:\\Games\\x2.exe",
   "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-10000",
-  "app": 192
+  "app": 192,
+  "note": "its UDP is not routed yet"
  },
  "elsword-tw": {
   "name": "Elsword TW",
@@ -573,7 +594,8 @@
   "name": "Epic Seven",
   "exe": "C:\\Games\\EpicSeven.exe",
   "tcp": "3333, 5000-6000",
-  "app": 2597
+  "app": 2597,
+  "note": "ports 3333 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "eternal-quest": {
   "name": "Eternal Quest",
@@ -597,7 +619,8 @@
   "name": "EvE Online",
   "exe": "C:\\Games\\exefile.exe",
   "tcp": "5222, 26000",
-  "app": 90
+  "app": 90,
+  "note": "ports 5222 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "evolution-worlds": {
   "name": "Evolution Worlds",
@@ -609,14 +632,15 @@
   "name": "Exoborne",
   "exe": "C:\\Games\\Exoborne-Win64-Shipping.exe",
   "tcp": "7000-7999",
-  "app": 3782
+  "app": 3782,
+  "note": "its UDP is not routed yet"
  },
  "fate-trigger": {
   "name": "Fate Trigger",
   "exe": "C:\\Games\\S1Game-Win64-Shipping.exe",
   "tcp": "8013, 10012, 13751",
   "app": 3500,
-  "note": "its UDP is not routed yet"
+  "note": "ports 8013, 10012, 13751 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "fisher-online": {
   "name": "Fisher Online",
@@ -635,7 +659,8 @@
   "name": "Free Fire",
   "exe": "C:\\Games\\noxvmhandle.exe",
   "tcp": "10000-10500",
-  "app": 350
+  "app": 350,
+  "note": "its UDP is not routed yet"
  },
  "galaxy-gears": {
   "name": "Galaxy Gears",
@@ -653,7 +678,8 @@
   "name": "GeoGuessr Steam Edition",
   "exe": "C:\\Games\\GeoGuessr.exe",
   "tcp": "27000-27099",
-  "app": 4182
+  "app": 4182,
+  "note": "its UDP is not routed yet"
  },
  "ghostm-global": {
   "name": "GhostM Global",
@@ -666,7 +692,7 @@
   "exe": "C:\\Games\\GhostsOfTabor-Win64-Shipping.exe",
   "tcp": "4532",
   "app": 1240,
-  "note": "its UDP is not routed yet"
+  "note": "ports 4532 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "girl-s-moving-castle": {
   "name": "Girl's Moving Castle",
@@ -708,7 +734,8 @@
   "name": "GoonZu",
   "exe": "C:\\Games\\goonzu.exe",
   "tcp": "4010",
-  "app": 69
+  "app": 69,
+  "note": "its UDP is not routed yet"
  },
  "governor-of-poker-3": {
   "name": "Governor of Poker 3",
@@ -732,7 +759,8 @@
   "name": "Grind Hero",
   "exe": "C:\\Games\\Grind Hero.exe",
   "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000",
-  "app": 3602
+  "app": 3602,
+  "note": "its UDP is not routed yet"
  },
  "guild-wars-reforged": {
   "name": "Guild Wars Reforged",
@@ -757,7 +785,7 @@
   "exe": "C:\\Games\\QuidditchChampions-Win64-Shipping.exe",
   "tcp": "9101-9102",
   "app": 2399,
-  "note": "its UDP is not routed yet"
+  "note": "ports 9101-9102 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "helmo-online-mmorpg": {
   "name": "Helmo Online - MMORPG",
@@ -775,33 +803,36 @@
   "name": "Hero Siege",
   "exe": "C:\\Games\\hero_siege.exe",
   "tcp": "6600-6602, 6650-6699, 14815, 50000-50020, 51000",
-  "app": 475
+  "app": 475,
+  "note": "ports 6601, 50000-50020, 51000 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "heroes-evolved": {
   "name": "Heroes Evolved",
   "exe": "C:\\Games\\heclient.exe",
   "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000",
-  "app": 104
+  "app": 104,
+  "note": "its UDP is not routed yet"
  },
  "heroes-of-the-storm": {
   "name": "Heroes of the Storm",
   "exe": "C:\\Games\\heroesofthestorm_x64.exe",
   "tcp": "1119-1120, 3724, 6113",
-  "app": 138
+  "app": 138,
+  "note": "its UDP is not routed yet"
  },
  "hunger": {
   "name": "HUNGER",
   "exe": "C:\\Games\\Hunger-Win64-Shipping.exe",
   "tcp": "5223",
   "app": 5633,
-  "note": "its UDP is not routed yet"
+  "note": "ports 5223 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "hunt-showdown": {
   "name": "Hunt: Showdown",
   "exe": "C:\\Games\\huntgame.exe",
   "tcp": "61088",
   "app": 175,
-  "note": "its UDP is not routed yet"
+  "note": "ports 61088 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "hunter-roulette": {
   "name": "Hunter Roulette",
@@ -813,7 +844,8 @@
   "name": "Hyper Universe",
   "exe": "C:\\Games\\hyperuniverse.exe",
   "tcp": "29000-30000",
-  "app": 94
+  "app": 94,
+  "note": "its UDP is not routed yet"
  },
  "imperium-ao": {
   "name": "Imperium AO",
@@ -825,7 +857,8 @@
   "name": "Infestation The New Z",
   "exe": "C:\\Games\\thenewz.exe",
   "tcp": "7533, 34000-35000",
-  "app": 46
+  "app": 46,
+  "note": "its UDP is not routed yet"
  },
  "iris-online": {
   "name": "Iris Online",
@@ -855,13 +888,15 @@
   "name": "Kaetram",
   "exe": "C:\\Games\\kaetram.exe",
   "tcp": "9001, 21001",
-  "app": 2283
+  "app": 2283,
+  "note": "its UDP is not routed yet"
  },
  "knives-out": {
   "name": "Knives Out",
   "exe": "C:\\Games\\hyxd.exe",
   "tcp": "4000-4100",
-  "app": 123
+  "app": 123,
+  "note": "its UDP is not routed yet"
  },
  "kof-arena": {
   "name": "KOF Arena",
@@ -873,13 +908,15 @@
   "name": "Last Man Standing",
   "exe": "C:\\Games\\lms.exe",
   "tcp": "34000-34100",
-  "app": 78
+  "app": 78,
+  "note": "its UDP is not routed yet"
  },
  "league-of-memories": {
   "name": "League of Memories",
   "exe": "C:\\Games\\league of memories.exe",
   "tcp": "7777",
-  "app": 173
+  "app": 173,
+  "note": "its UDP is not routed yet"
  },
  "legend-of-mir2": {
   "name": "Legend of Mir2",
@@ -897,7 +934,8 @@
   "name": "Lineage II",
   "exe": "C:\\Games\\l2.exe",
   "tcp": "2106, 6600, 7777, 11000, 13001",
-  "app": 10
+  "app": 10,
+  "note": "ports 2106, 6600, 11000, 13001 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "lineage-m": {
   "name": "Lineage M",
@@ -915,19 +953,22 @@
   "name": "Lost Ark",
   "exe": "C:\\Games\\lostark.exe",
   "tcp": "6040",
-  "app": 540
+  "app": 540,
+  "note": "its UDP is not routed yet"
  },
  "lost-ark-ru": {
   "name": "Lost Ark RU",
   "exe": "C:\\Games\\lostark.exe",
   "tcp": "6000-6200, 44333",
-  "app": 254
+  "app": 254,
+  "note": "its UDP is not routed yet"
  },
  "lost-ark-tw": {
   "name": "Lost Ark TW",
   "exe": "C:\\Games\\lostark.exe",
   "tcp": "6040",
-  "app": 1109
+  "app": 1109,
+  "note": "its UDP is not routed yet"
  },
  "lost-sword": {
   "name": "Lost Sword",
@@ -952,7 +993,8 @@
   "name": "Maplestory SEA",
   "exe": "C:\\Games\\maplestory.exe",
   "tcp": "8484-8800",
-  "app": 3523
+  "app": 3523,
+  "note": "its UDP is not routed yet"
  },
  "marvel-heroes-omega": {
   "name": "Marvel Heroes Omega",
@@ -995,7 +1037,8 @@
   "name": "Mirage Realms",
   "exe": "C:\\Games\\java.exe",
   "tcp": "1337",
-  "app": 84
+  "app": 84,
+  "note": "its UDP is not routed yet"
  },
  "mistery": {
   "name": "MISTERY",
@@ -1009,7 +1052,7 @@
   "exe": "C:\\Games\\MistfallHunter-Win64-Shipping.exe",
   "tcp": "12000-13000, 20000",
   "app": 3021,
-  "note": "its UDP is not routed yet"
+  "note": "ports 12000-13000, 20000 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "monster-hunter-wilds": {
   "name": "Monster Hunter Wilds",
@@ -1035,7 +1078,7 @@
   "exe": "C:\\Games\\multiversus-win64-shipping.exe",
   "tcp": "9101-9102",
   "app": 854,
-  "note": "its UDP is not routed yet"
+  "note": "ports 9101-9102 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "mxm-reborn": {
   "name": "MXM Reborn",
@@ -1078,20 +1121,21 @@
   "exe": "C:\\Games\\narakabladepoint.exe",
   "tcp": "28000-28100, 39000-40000",
   "app": 524,
-  "note": "its UDP is not routed yet"
+  "note": "ports 28000-28100, 39000-40000 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "naruto-ultimate": {
   "name": "Naruto Ultimate",
   "exe": "C:\\Games\\ntoultimate.exe",
   "tcp": "7173-7174",
-  "app": 690
+  "app": 690,
+  "note": "ports 7173 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "no-more-room-in-hell-2": {
   "name": "No More Room in Hell 2",
   "exe": "C:\\Games\\NMRiH2-Win64-Shipping.exe",
   "tcp": "8883",
   "app": 2492,
-  "note": "its UDP is not routed yet"
+  "note": "ports 8883 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "no-time-to-relax": {
   "name": "No Time to Relax",
@@ -1103,31 +1147,36 @@
   "name": "Nostalrius",
   "exe": "C:\\Games\\ruthless.exe",
   "tcp": "7000-7200",
-  "app": 128
+  "app": 128,
+  "note": "its UDP is not routed yet"
  },
  "odin-valhalla-rising": {
   "name": "ODIN: Valhalla Rising",
   "exe": "C:\\Games\\ProjectLH.exe",
   "tcp": "10040-11000",
-  "app": 3040
+  "app": 3040,
+  "note": "ports 10040, 10044 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "odin-valhalla-rising-jp": {
   "name": "ODIN: Valhalla Rising (JP)",
   "exe": "C:\\Games\\ProjectLH.exe",
   "tcp": "10040-11000",
-  "app": 3050
+  "app": 3050,
+  "note": "ports 10040, 10044 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "once-human": {
   "name": "Once Human",
   "exe": "C:\\Games\\once_human.exe",
   "tcp": "4000-4600, 11000-11200",
-  "app": 856
+  "app": 856,
+  "note": "ports 11101-11200 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "operation7": {
   "name": "Operation7",
   "exe": "C:\\Games\\operation7.exe",
   "tcp": "15100-15110, 15112-15121, 15123-16000",
-  "app": 120
+  "app": 120,
+  "note": "its UDP is not routed yet"
  },
  "out-of-ore": {
   "name": "Out of Ore",
@@ -1153,45 +1202,49 @@
   "exe": "C:\\Games\\Overwatch.exe",
   "tcp": "1119, 3724",
   "app": 790,
-  "note": "its UDP is not routed yet"
+  "note": "ports 1119, 3724 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "paladins": {
   "name": "Paladins",
   "exe": "C:\\Games\\paladins.exe",
   "tcp": "9000, 9002-9999",
-  "app": 57
+  "app": 57,
+  "note": "ports 9000 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "paperman": {
   "name": "PaperMan",
   "exe": "C:\\Games\\PaperMan.exe",
   "tcp": "3100-3999",
   "app": 6331,
-  "note": "its UDP is not routed yet"
+  "note": "ports 3100-3999 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "path-of-exile": {
   "name": "Path of Exile",
   "exe": "C:\\Games\\pathofexile.exe",
   "tcp": "6112",
   "app": 22,
-  "note": "not routed: any port to instance.pathofexile.com, *.login.pathofexile.com, patch.pathofexile.com, patch2.pathofexile.com, patch3.pathofexile.com, patch4.pathofexile.com, patch5.pathofexile.com"
+  "note": "its UDP is not routed yet; not routed: any port to instance.pathofexile.com, *.login.pathofexile.com, patch.pathofexile.com, patch2.pathofexile.com, patch3.pathofexile.com, patch4.pathofexile.com, patch5.pathofexile.com"
  },
  "path-of-exile-2-cn": {
   "name": "Path of Exile 2 CN",
   "exe": "C:\\Games\\pathofexile.exe",
   "tcp": "13000-13400, 21200-21300, 21350-21400",
-  "app": 6516
+  "app": 6516,
+  "note": "ports 13000-13400, 21200-21300 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "path-of-exile-2-kr": {
   "name": "Path of Exile 2 KR",
   "exe": "C:\\Games\\pathofexile.exe",
   "tcp": "13000-13400, 21200-21300, 21350-21400",
-  "app": 6515
+  "app": 6515,
+  "note": "ports 13000-13400, 21200-21300 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "path-of-exile-2-tw-hk-mo": {
   "name": "Path of Exile 2 TW | HK | MO",
   "exe": "C:\\Games\\pathofexile.exe",
   "tcp": "13000-13400, 21200-21300, 21350-21400",
-  "app": 6514
+  "app": 6514,
+  "note": "ports 13000-13400, 21200-21300 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "perfect-world-ascend": {
   "name": "Perfect World: Ascend",
@@ -1203,7 +1256,8 @@
   "name": "Phantomers",
   "exe": "C:\\Games\\mazer.exe",
   "tcp": "10000, 15020",
-  "app": 89
+  "app": 89,
+  "note": "its UDP is not routed yet"
  },
  "pioner": {
   "name": "Pioner",
@@ -1221,13 +1275,15 @@
   "name": "Pirate’s Destiny",
   "exe": "C:\\Games\\Pirate's Destiny.exe",
   "tcp": "7000-8000",
-  "app": 6377
+  "app": 6377,
+  "note": "its UDP is not routed yet"
  },
  "pirates-online": {
   "name": "Pirates Online",
   "exe": "C:\\Games\\game.exe",
   "tcp": "2000-3000",
-  "app": 322
+  "app": 322,
+  "note": "its UDP is not routed yet"
  },
  "pixel-gun-3d": {
   "name": "Pixel Gun 3D",
@@ -1270,7 +1326,8 @@
   "name": "Quake Champions",
   "exe": "C:\\Games\\quakechampions.exe",
   "tcp": "48800-48900",
-  "app": 103
+  "app": 103,
+  "note": "its UDP is not routed yet"
  },
  "rage-of-sage": {
   "name": "Rage of Sage",
@@ -1313,7 +1370,8 @@
   "name": "RayCity",
   "exe": "C:\\Games\\RebirthClient.exe",
   "tcp": "12000-13000, 52100-52200",
-  "app": 2219
+  "app": 2219,
+  "note": "its UDP is not routed yet"
  },
  "red-galaxy": {
   "name": "Red Galaxy",
@@ -1337,7 +1395,8 @@
   "name": "Return of Warrior",
   "exe": "C:\\Games\\Client.exe",
   "tcp": "10300-10500",
-  "app": 2455
+  "app": 2455,
+  "note": "its UDP is not routed yet"
  },
  "rf-online-next-global": {
   "name": "RF Online Next Global",
@@ -1369,13 +1428,15 @@
   "name": "Rogue Heroes: Ruins of Tasos",
   "exe": "C:\\Games\\Rogue Heroes.exe",
   "tcp": "27000-28000",
-  "app": 4291
+  "app": 4291,
+  "note": "its UDP is not routed yet"
  },
  "rohan": {
   "name": "Rohan",
   "exe": "C:\\Games\\rohanclient.exe",
   "tcp": "22000-23000",
-  "app": 353
+  "app": 353,
+  "note": "its UDP is not routed yet"
  },
  "rom-golden-age": {
   "name": "ROM: Golden Age",
@@ -1387,7 +1448,8 @@
   "name": "ROM: Remember of Majesty",
   "exe": "C:\\Games\\rom.exe",
   "tcp": "17700-17701",
-  "app": 1916
+  "app": 1916,
+  "note": "its UDP is not routed yet"
  },
  "rosso-ran-online": {
   "name": "Rosso Ran Online",
@@ -1423,13 +1485,15 @@
   "name": "Skyforge",
   "exe": "C:\\Games\\skyforge.exe",
   "tcp": "9330-9340",
-  "app": 29
+  "app": 29,
+  "note": "its UDP is not routed yet"
  },
  "slither-io": {
   "name": "Slither.io",
   "exe": "C:\\Games\\firefox.exe",
   "tcp": "444",
-  "app": 3980
+  "app": 3980,
+  "note": "its UDP is not routed yet"
  },
  "songs-of-conquest": {
   "name": "Songs of Conquest",
@@ -1447,7 +1511,8 @@
   "name": "Soul Saver Online",
   "exe": "C:\\Games\\game.exe",
   "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000, 15000-16000",
-  "app": 576
+  "app": 576,
+  "note": "its UDP is not routed yet"
  },
  "speedway-challenge-2026": {
   "name": "Speedway Challenge 2026",
@@ -1460,7 +1525,8 @@
   "name": "Spiral Knights",
   "exe": "C:\\Games\\java.exe",
   "tcp": "47000-48000",
-  "app": 848
+  "app": 848,
+  "note": "its UDP is not routed yet"
  },
  "star-conflict": {
   "name": "Star Conflict",
@@ -1473,19 +1539,22 @@
   "name": "Star Trek Online",
   "exe": "C:\\Games\\gameclient.exe",
   "tcp": "7000-8000",
-  "app": 282
+  "app": 282,
+  "note": "its UDP is not routed yet"
  },
  "star-wars-battlefront-ii": {
   "name": "Star Wars Battlefront II",
   "exe": "C:\\Games\\starwarsbattlefrontii.exe",
   "tcp": "25000-26000",
-  "app": 345
+  "app": 345,
+  "note": "its UDP is not routed yet"
  },
  "starcraft-ii": {
   "name": "StarCraft II",
   "exe": "C:\\Games\\sc2.exe",
   "tcp": "1119",
-  "app": 34
+  "app": 34,
+  "note": "its UDP is not routed yet"
  },
  "storia-online": {
   "name": "STORIA Online",
@@ -1497,14 +1566,15 @@
   "name": "Strife",
   "exe": "C:\\Games\\strife.exe",
   "tcp": "11000-12000",
-  "app": 99
+  "app": 99,
+  "note": "its UDP is not routed yet"
  },
  "suicide-squad-kill-the-justice-league": {
   "name": "Suicide Squad: Kill the Justice League",
   "exe": "C:\\Games\\SuicideSquad_KTJL.exe",
   "tcp": "9101",
   "app": 6304,
-  "note": "its UDP is not routed yet"
+  "note": "ports 9101 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "summoners-war": {
   "name": "Summoners War",
@@ -1516,20 +1586,22 @@
   "name": "SurvivorRoyale",
   "exe": "C:\\Games\\sr.exe",
   "tcp": "4100-5100",
-  "app": 133
+  "app": 133,
+  "note": "its UDP is not routed yet"
  },
  "sword-art-online-fractured-daydream": {
   "name": "SWORD ART ONLINE Fractured Daydream",
   "exe": "C:\\Games\\SAOFD.exe",
   "tcp": "8800",
   "app": 2458,
-  "note": "its UDP is not routed yet"
+  "note": "ports 8800 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "tales-of-tartarus": {
   "name": "Tales Of Tartarus",
   "exe": "C:\\Games\\_Tartaros.exe",
   "tcp": "8000-8079, 8081-8442, 8444-8887, 8889-9000",
-  "app": 6376
+  "app": 6376,
+  "note": "its UDP is not routed yet"
  },
  "tales-of-wind": {
   "name": "Tales of Wind",
@@ -1554,7 +1626,7 @@
   "exe": "C:\\Games\\The Etherscape.exe",
   "tcp": "30124",
   "app": 5883,
-  "note": "its UDP is not routed yet"
+  "note": "ports 30124 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "the-midnight-walkers": {
   "name": "The Midnight Walkers",
@@ -1574,7 +1646,8 @@
   "name": "The Scouring",
   "exe": "C:\\Games\\TheScouring.exe",
   "tcp": "27000-28000",
-  "app": 3664
+  "app": 3664,
+  "note": "its UDP is not routed yet"
  },
  "tibia": {
   "name": "Tibia",
@@ -1594,14 +1667,14 @@
   "exe": "C:\\Games\\TheDivision2.exe",
   "tcp": "13000, 27015, 51000, 55000, 55002",
   "app": 225,
-  "note": "its UDP is not routed yet"
+  "note": "ports 27015, 51000, 55000 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "torchlight-infinite": {
   "name": "Torchlight Infinite",
   "exe": "C:\\Games\\torchlight_infinite.exe",
   "tcp": "1000-2000, 19100",
   "app": 885,
-  "note": "its UDP is not routed yet"
+  "note": "ports 19100 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "tournament-test": {
   "name": "Tournament Test",
@@ -1627,7 +1700,8 @@
   "name": "Trove",
   "exe": "C:\\Games\\trove.exe",
   "tcp": "6560, 37000-38000",
-  "app": 127
+  "app": 127,
+  "note": "ports 6560 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "viking-rise": {
   "name": "Viking Rise",
@@ -1667,7 +1741,7 @@
   "exe": "C:\\Games\\game.exe",
   "tcp": "5222",
   "app": 52,
-  "note": "its UDP is not routed yet"
+  "note": "ports 5222 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "warhammer-40000-dawn-of-war": {
   "name": "Warhammer 40000: Dawn of War",
@@ -1691,13 +1765,15 @@
   "name": "Wartale",
   "exe": "C:\\Games\\game.exe",
   "tcp": "10251-10299",
-  "app": 1212
+  "app": 1212,
+  "note": "ports 10251 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "weapons-of-war-awakening": {
   "name": "Weapons of War Awakening",
   "exe": "C:\\Games\\client.exe",
   "tcp": "6713, 8885-8886",
-  "app": 5975
+  "app": 5975,
+  "note": "ports 6713, 8885 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "windward-horizon": {
   "name": "Windward Horizon",
@@ -1716,31 +1792,35 @@
   "exe": "C:\\Games\\engine_launcher.exe",
   "tcp": "27100",
   "app": 5255,
-  "note": "its UDP is not routed yet"
+  "note": "ports 27100 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "world-of-warcraft": {
   "name": "World of Warcraft",
   "exe": "C:\\Games\\wow.exe",
   "tcp": "1119, 3700-3800",
-  "app": 5
+  "app": 5,
+  "note": "ports 1119 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "world-of-warcraft-classic": {
   "name": "World of Warcraft Classic",
   "exe": "C:\\Games\\wowclassic.exe",
   "tcp": "1119, 3700-3800, 29500-29505",
-  "app": 6087
+  "app": 6087,
+  "note": "ports 1119 only with an optional part of ExitLag's rules (e.g. its login/launcher option); its UDP is not routed yet"
  },
  "world-of-warcraft-forever": {
   "name": "World of Warcraft: Forever",
   "exe": "C:\\Games\\wowforever.exe",
   "tcp": "1119, 3700-3800",
-  "app": 6063
+  "app": 6063,
+  "note": "ports 1119 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "world-of-warcraft-uae": {
   "name": "World of Warcraft UAE",
   "exe": "C:\\Games\\wow.exe",
   "tcp": "1119, 3700-3800",
-  "app": 2662
+  "app": 2662,
+  "note": "ports 1119 only with an optional part of ExitLag's rules (e.g. its login/launcher option)"
  },
  "world-of-warcraft-warmane": {
   "name": "World of Warcraft Warmane",
@@ -1766,6 +1846,7 @@
   "name": "Zula",
   "exe": "C:\\Games\\zula.exe",
   "tcp": "27000-27100",
-  "app": 122
+  "app": 122,
+  "note": "its UDP is not routed yet"
  }
 }

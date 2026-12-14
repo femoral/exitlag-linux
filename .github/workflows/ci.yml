@@ -27,6 +27,8 @@ jobs:
           python3 -m py_compile redirector/*.py scripts/*.py shim/nfapi/gen-def.py
           python3 -I shim/nfapi/gen-def.py --check shim/nfapi/nfapi.def shim/nfapi/nfapi.c
           python3 -I redirector/exitlag-redirect.py --games poe2 --print-nft 1000
+          # every known game loads (the generated ones included)
+          python3 -I redirector/exitlag-redirect.py --print-nft 1000 --games "$(python3 -I -c 'import json; print(",".join({**json.load(open("redirector/games-catalog.json")), **json.load(open("redirector/games.json"))}))')" >/dev/null
 
   shim:
     runs-on: ubuntu-latest

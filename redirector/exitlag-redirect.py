@@ -100,7 +100,7 @@ def list_games(catalog, text):
     for gid, g in sorted(catalog.items()):
         if text in gid or text in g.get("name", "").lower():
             note = g.get("note")
-            print(f"{gid:32} {g.get('name', '')[:40]:40} tcp {g['tcp']}" + (f"  ({note})" if note else ""))
+            print(f"{gid:32} {g.get('name', '')[:40]:40} tcp {g.get('tcp', '?')}" + (f"  ({note})" if note else ""))
 
 
 def nft_ruleset(games, user, listen_port):
