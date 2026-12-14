@@ -19,6 +19,7 @@ let
     fileset = lib.fileset.unions [
       ../redirector/exitlag-redirect.py
       ../redirector/games.json
+      ../redirector/games-catalog.json
     ];
   };
   extraGames = pkgs.writeText "exitlag-games.json" (builtins.toJSON cfg.extraGames);
@@ -57,7 +58,8 @@ in
       type = lib.types.nonEmptyListOf lib.types.str;
       default = [ "poe2" ];
       description = ''
-        Game ids to redirect: keys of redirector/games.json or of `extraGames`. A connection goes to
+        Game ids to redirect: keys of redirector/games.json, redirector/games-catalog.json
+        (`exitlag-redirect.py --list` finds them) or of `extraGames`. A connection goes to
         the first game whose ports (and destination) match.
       '';
     };

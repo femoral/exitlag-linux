@@ -14,6 +14,8 @@ before quoting from it.
 - `vendor/exitlag.strings` is a string dump of ExitLag.exe (regenerate per build:
   `strings -n 4 <exe>` plus `strings -n 4 -e l <exe>` for UTF-16): grep it to find the exact text, e.g. a
   log format string such as `Closing zombie connection: %1%:%2% -> %3%:%4%`.
+- Packed builds (5.25 on): first `scripts/repy scripts/unpacked-exe.py <file>` (ExitLag running and
+  signed in) and use that file as `<exe>` below; `vendor/exitlag.strings` then comes from it too.
 - `scripts/repy scripts/xref.py <exe> "<exact string>"` lists every instruction with a RIP-relative
   operand pointing at it. That includes MSVC's `movups`/`movsd` copies of short literals into a
   `std::string`, which plain `lea` searches miss.
@@ -42,6 +44,8 @@ The shim runs inside ExitLag.exe, so it can observe ExitLag from the inside. Com
   verdict (`[TCP] … -> proxify|pass`). The remote must be a **public** address (one of the game's
   servers): private and documentation ranges pass as `<no-app>` before ExitLag looks at the app.
   Close each test with `tcp_closed <id>`.
+- `catalog`: every app's id, category, name and rule script, one JSON line each (what
+  `redirector/gen-games.py` reads). Language: `docs/internals.md`, "The app catalog".
 - `memscan "DEFINE {"` finds the catalog's per-app **rule scripts** in memory (UTF-16), for every app,
   enabled or not: `DEFINE { game: <exe>, …; }` gives the process names, `PASS { remote_port: …; }` /
   `PROXIFY [TCP|UDP] { remote_port: …; }` the rules. A script does not name its app; when several
@@ -63,4 +67,7 @@ mean the renderer froze, not the app (`docs/internals.md`, "Running under Wine")
 - Entering the sandbox's namespaces with `nsenter` (EPERM), and so attaching a host debugger to the
   running ExitLag. `winedbg` works only when started inside the same sandbox as ExitLag.
 - `innoextract` cannot read Inno Setup 6.7 installers; install under Wine instead (`install.sh`).
+- Reading ExitLag's memory from Linux (`/proc/<pid>/mem`): with `kernel.yama.ptrace_scope=1` only an
+  ancestor of the process may, i.e. a program that itself starts `launch.sh`. The shim's `memdump`
+  works from anywhere.
 - The app's rules are not in `storage.db`; that only holds user settings.

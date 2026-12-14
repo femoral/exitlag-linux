@@ -15,8 +15,10 @@ file needs updating.
 | `ExitLagPmService.exe` | FPS overlay / hardware telemetry. Not networking. |
 | `handler.exe` | Updater and crash handler. |
 
-No packer or protector, no signature checks (`WinVerifyTrust` is not imported). Qt and OpenSSL are
-the vendors' official builds.
+From 5.25 on `ExitLag.exe` is packed with **Themida**: the file's import table is a stub, the code
+exists only in the running process (`scripts/unpacked-exe.py` saves it), and the unpacker resolves
+the real imports itself at start (see "Running under Wine"). Earlier builds had no packer. No
+signature checks (`WinVerifyTrust` is not imported). Qt and OpenSSL are the vendors' official builds.
 
 ## Relay model
 
@@ -35,7 +37,8 @@ uses keep-alive and reads `Content-Length` so it does not depend on this.
 ## The NFSDK contract (what the shim implements)
 
 - ExitLag imports 18 `nfapi` functions. `shim/nfapi/gen-def.py` regenerates the export list from
-  whatever ExitLag.exe imports and fails the build if `nfapi.c` lacks one.
+  whatever ExitLag.exe imports and fails the build if `nfapi.c` lacks one. A packed build hides its
+  imports; a missing function then shows as the unpacker's "Wrong DLL present" at start.
 - `nf_init(driverName, handler)`: `handler` is an `NF_EventHandler`, an MSVC C++ object with 16
   virtual methods in SDK order (threadStart, threadEnd, tcpConnectRequest, tcpConnected, tcpClosed,
   tcpReceive, tcpSend, tcpCanReceive, tcpCanSend, udpCreated, udpConnectRequest, udpClosed,
@@ -91,7 +94,9 @@ reported process path matters, so a game's `exe` can be any path ending in a nam
   socket does not appear the way ExitLag looks for it (probably a dual-stack socket listed under
   IPv6). **Fix in the shim:** it patches ExitLag.exe's `GetExtendedTcpTable` import and appends an
   ESTABLISHED row for every announced connection until `tcp_closed`. That is what Windows would list
-  with the real driver. The patch is by import name, so it carries across builds.
+  with the real driver. The patch is by import name, so it carries across builds. A packed build has
+  no import table to patch: there the shim's DllMain points iphlpapi's `GetExtendedTcpTable` export
+  at the wrapper before the unpacker resolves it (`fix_exports`).
 - **Known issue:** when the far side sends its last data together with FIN, ExitLag sometimes
   closes the local socket before writing the last chunk (no RST; the bridge delivered everything).
   Long-lived game connections are unaffected. Data on open connections is delivered without delay.
@@ -102,6 +107,8 @@ Sandbox, display and URL bridge are described at the top of `scripts/common.sh`.
 
 | Symptom | Cause | Handling |
 |---|---|---|
+| "An Error has ocurred while loading imports. Wrong DLL present." and no `client.log` (5.25 on) | Themida's unpacker resolves every import by name and stops at one Wine does not export: `iphlpapi` `GetOwnerModuleFrom{Tcp,Udp,Tcp6,Udp6}Entry`, `InitializeIpInterfaceEntry`, `SetIpInterfaceEntry`, `{Get,Set,Free}InterfaceDnsSettings`, `ResolveIpNetEntry2`; `powrprof` `PowerWriteDCValueIndex`, `PowerWriteFriendlyName`, `PowerDuplicateScheme` (Wine's loader just stubs these for an unpacked exe) | the shim (loaded first: the exe's stub import table names `nfapi.dll`) adds them to those DLLs' export tables in its DllMain, as stubs failing with `ERROR_NOT_SUPPORTED` (`fix_exports`). A new one: find it in Wine's exports vs. the 5.24 import list, add it to the shim's table |
+| X error "BadValue … MIT-SHM … X_ShmPutImage", ExitLag exits right after start (5.25 on) | Wine's window surfaces use SysV shared memory; the sandbox has its own IPC namespace, so its segment ids mean other segments (or none) to the X server | test display: Xvfb without MIT-SHM (`scripts/headless.sh`). Not seen so far on a desktop session; if it shows up there, sharing the host's IPC namespace (as Flatpak does for X11 apps) is the usual fix |
 | Window frozen ("Logging in… 0%", "Looking for updates… 0%") while `client.log` shows progress | Qt Quick's default Direct3D 11 RHI stops presenting under wined3d | `QSG_RHI_BACKEND=opengl`, `launch.sh` default |
 | Update check never finishes | (likely the same freeze) | `--skip-update`; upgrades go through `install.sh` |
 | Onboarding carousel never advances | "Next" only opens the website | `launch.sh` sets `state__integer.general_onboarding_state = 1` in `AppData/Local/ExitLag/storage.db` before each start while it is unset or 0 (ExitLag later moves it to 2; tables are `(name, value)`, created lazily, so pre-seeding one before the first start works; table has no unique key: delete, then insert) |
@@ -134,8 +141,42 @@ Sandbox, display and URL bridge are described at the top of `scripts/common.sh`.
   (40000, 40004, …). The shim keeps one process name per pid and lists each announced connection under
   its pid for the zombie check. Overlapping ports go to the first game. TCP only: UDP is not wired
   (neither the shim's UDP calls nor a UDP path in the redirector).
+- **Game definitions:** `redirector/games.json` (checked by hand) and `redirector/games-catalog.json`
+  (generated from the catalog, about 11% of its games). Capture is by port for all of the user's
+  programs, so a game whose rules proxify every TCP port, or a huge range, is left out: capturing it
+  would hand all of the user's traffic to ExitLag as that game. Covering those needs per-process
+  capture (e.g. nftables `socket cgroupv2` with the game started in its own cgroup).
 - One persistent control connection to the shim (`127.0.0.1:47800`), one request at a time; the shim
   multiplexes up to 8 clients. Protocol: comment block "Control channel" in `shim/nfapi/nfapi.c`.
+
+## The app catalog and its rule scripts
+
+At sign-in ExitLag downloads its catalog of apps (2915 in 5.25, 2694 of them games) and keeps one
+record per app: id, category (`Game`, `Launcher`, `Browser`, …), name, search keywords, icon URL, a
+hash, and the app's **rule script**. The shim's `catalog` command finds the records by their layout
+(`docs/versions/<version>.md`) and lists them; `redirector/gen-games.py` turns the scripts into
+redirector entries (`redirector/games-catalog.json`). The records stay in memory after a sign-out.
+
+A rule script is a sequence of blocks, evaluated top to bottom, first match wins:
+
+```
+DEFAULT { tcp_connection_routes: 2 tcp; udp_connection_routes: 2 udp; semi_auto_fs: true; }
+DEFINE  { game: a.exe, b*.exe; launcher: l.exe; }   # process-name lists, used as $game, $launcher
+PASS    { file: $game; remote_port: 53, 443, 853; }
+PROXIFY TCP { file: $game; remote_port: 21350-21400; }
+[launcher]                                          # the following rules are an optional part
+PROXIFY TCP VIA 1 TCP { file: $game; domain_name: *.login.example.com; remote_port: 80, 21200-21300; }
+```
+
+- Actions: `PASS`, `PROXIFY` (with `TCP`/`UDP`, none = both; `VIA n TCP|UDP` picks the relay
+  transport), `DROP`, `LOGCONNECTION` (with `duration`).
+- Fields: `file` (a `DEFINE` list or names), `remote_port` (ports and ranges; a few scripts use
+  `except`), `domain_name` (wildcards; ExitLag resolves them, logged as `DNS redirection rule`),
+  `remote_ip` (CIDR), `remote_dc`.
+- Process names are basenames, `\ ` escapes a space, `*` is a wildcard. `DEFINE` names besides
+  `game`: `launcher`, `browser`, `anticheat`, `client`, `lobby`, …
+- 1134 games proxify every TCP port of the process (`PROXIFY TCP { file: $game; }`), 835 only UDP:
+  neither can be captured by port (see "Linux side").
 
 ## Other observations
 

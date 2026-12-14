@@ -5,7 +5,7 @@
 Run the [ExitLag](https://www.exitlag.com) Windows client on Linux and route your games'
 connections through it, as you would on Windows.
 
-**Status:** working with ExitLag 5.24.0 and Path of Exile 2 (Steam/Proton). Other games that
+**Status:** working with ExitLag 5.25.0 (and 5.24.0) and Path of Exile 2 (Steam/Proton). Other games that
 connect over TCP can be added ([Configure a game](#configure-a-game)); games that play over UDP
 are not supported yet.
 
@@ -50,7 +50,7 @@ details: [`docs/internals.md`](docs/internals.md).
 - Linux on x86_64, with an X11 display (Xorg, or XWayland on a Wayland desktop: KDE, GNOME,
   Hyprland, … all provide it).
 - An ExitLag account, and its Windows installer (`SetupExitLag-<version>-x64.exe`), downloaded from
-  your account on exitlag.com. Tested with 5.24.0.
+  your account on exitlag.com. Tested with 5.25.0 and 5.24.0.
 - These packages (exact commands per distribution below):
 
   | Package | Why |
@@ -165,7 +165,7 @@ cd exitlag-linux
 ### 3. Install ExitLag
 
 ```sh
-./install.sh ~/Downloads/SetupExitLag-5.24.0-x64.exe
+./install.sh ~/Downloads/SetupExitLag-5.25.0-x64.exe
 ```
 
 This creates a private Wine prefix in `state/`, runs ExitLag's installer there without network
@@ -238,16 +238,36 @@ speak StatusNotifierItem (waybar, quickshell, …) need a bridge such as KDE's `
 the system service gets the new redirector. ExitLag's own updater is turned off: a new ExitLag
 version may need a new exitlag-linux release first ([`docs/upgrading.md`](docs/upgrading.md)).
 
+**Upgrading ExitLag from 5.24 to 5.25:** update exitlag-linux first, then
+`./install.sh ~/Downloads/SetupExitLag-5.25.0-x64.exe` and sign in again: 5.25 does not keep the
+5.24 session.
+
 ## Configure a game
 
 The redirector needs to know, for each game, **which connections are the game's** (the server
-ports) and **which process name ExitLag expects** for it. Games already configured in
-[`redirector/games.json`](redirector/games.json):
+ports) and **which process name ExitLag expects** for it. These come from ExitLag's own rules for
+the game. About 290 games are configured already:
 
-| Id | Game | TCP ports |
-|---|---|---|
-| `poe2` | Path of Exile 2 | 13000–13400, 21200–21400 |
-| `mabinogi` | Mabinogi | 8000–9000 except 8080, 8443, 8888; 11000–11100 |
+- [`redirector/games.json`](redirector/games.json): checked by hand and tested in play.
+
+  | Id | Game | TCP ports |
+  |---|---|---|
+  | `poe2` | Path of Exile 2 | 13000–13400, 21200–21400 |
+  | `mabinogi` | Mabinogi | 8000–9000 except 8080, 8443, 8888; 11000–11100 |
+
+- [`redirector/games-catalog.json`](redirector/games-catalog.json): generated from ExitLag's game
+  catalog, for every game whose rules name specific TCP ports. Untested one by one; please report
+  what works.
+
+Find a game's id by part of its name:
+
+```sh
+python3 -I redirector/exitlag-redirect.py --list "lost ark"
+```
+
+Games that are missing could not be generated: about 1100 let ExitLag relay *all* of the game's
+TCP connections, which this launcher cannot single out yet (it selects connections by port, for
+all of your programs), and about 800 play over UDP only.
 
 ### Choose the games
 
@@ -286,13 +306,14 @@ and pass it with `EXITLAG_GAMES_FILE=/path/to/my-games.json` or
 | `dest` | Optional: only capture connections to this IPv4 range. |
 
 Both `exe` and `tcp` come from ExitLag's own rules for the game, which are not shown in its
-interface. Reading them takes the shim's debug commands
-([`docs/reverse-engineering.md`](docs/reverse-engineering.md), `hook`), and
-[`docs/versions/`](docs/versions/) records the ones found so far. If you work out a game, please
+interface. With ExitLag running, `python3 -I scripts/shimctl.py catalog` lists every game's rules,
+and `redirector/gen-games.py` turns them into entries
+([`docs/internals.md`](docs/internals.md), "The app catalog"). If you check a game in play, please
 contribute its entry so others can use it.
 
 Limits:
-- **TCP only.** Games that play over UDP (most shooters) cannot be routed yet.
+- **TCP only.** Games that play over UDP (most shooters) cannot be routed yet. Entries in
+  `games-catalog.json` whose `note` says so have their TCP part routed only.
 - **Matching is by port.** Other programs of yours that connect to the same ports are routed too,
   and two selected games must not share ports.
 

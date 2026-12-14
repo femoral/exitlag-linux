@@ -2,7 +2,7 @@
 
 Runs the ExitLag Windows client under Wine and routes Path of Exile 2 (Proton) through its relays.
 ExitLag's NetFilter SDK driver is replaced by our **shim** (`nfapi.dll` in the Wine prefix), which a
-Linux **redirector** feeds with the game's connections. Working on ExitLag 5.24.0. User-facing
+Linux **redirector** feeds with the game's connections. Working on ExitLag 5.25.0 (Themida-packed) and 5.24.0. User-facing
 setup: `README.md`.
 
 ## Vocabulary
@@ -15,7 +15,10 @@ setup: `README.md`.
 - **deps**: where Wine, bash, nft, python3, MinGW come from: the pinned nixpkgs, or the host's
   packages (`EXITLAG_DEPS=nix|host`; default nix when installed). `scripts/common.sh`: `tool`,
   `resolve_deps`. Both must keep working.
-- **game**: an entry in `redirector/games.json`: process path reported to ExitLag + TCP ports.
+- **game**: an entry in `redirector/games.json` (checked by hand) or `redirector/games-catalog.json`
+  (generated): process path reported to ExitLag + TCP ports.
+- **catalog**: ExitLag's app list with each app's rule script, downloaded at sign-in. The shim's
+  `catalog` command lists it; `redirector/gen-games.py` turns it into `games-catalog.json`.
 - **announce**: `tcp_connect` / `tcp_connected` / `tcp_closed` to the shim, i.e. what the real driver
   would report.
 - **proxify / pass**: ExitLag's per-connection verdict, logged as `[TCP] … -> proxify|pass` in
@@ -77,5 +80,5 @@ Behaviour in the real game only the user can confirm; ask them to play and repor
 
 ## Direction
 
-Next: UDP games, a helper that turns ExitLag's rule dump into a `games.json` entry, then
+Next: per-process capture (most catalog games proxify all of the process's TCP), UDP games, then
 publication once ExitLag agrees.

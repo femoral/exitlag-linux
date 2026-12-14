@@ -23,7 +23,10 @@ Record findings in a new `docs/versions/<version>.md` as you go, structured like
 3. **Rebuild the shim.** `shim/build.sh --update-def && shim/apply.sh`. `--update-def` regenerates
    `shim/nfapi/nfapi.def` from the new ExitLag.exe's imports; a function `nfapi.c` lacks fails the
    build. Implement it in `shim/nfapi/nfapi.c` following the SDK semantics, logged like its
-   neighbours. Commit the regenerated `nfapi.def`: fresh clones build from it.
+   neighbours. Commit the regenerated `nfapi.def`: fresh clones build from it. A packed ExitLag.exe
+   (5.25 on) hides its imports: `--update-def` says so and keeps `nfapi.def`; run `shim/build.sh`
+   instead, and in step 4 "Wrong DLL present" means an import is missing (`docs/internals.md`,
+   "Running under Wine").
    *Done when* the build passes and `apply.sh` reports "shims installed".
 
 4. **Start.** `scripts/headless.sh start`.
@@ -40,15 +43,20 @@ Record findings in a new `docs/versions/<version>.md` as you go, structured like
 6. **Re-map addresses.** `python3 -I scripts/shimctl.py hook` answers `err unknown ExitLag build`
    on a new build. For every row of the previous version's address table, find its anchor in the new
    exe (`scripts/xref.py`, `scripts/disasm.py`), confirm the code shape matches, and record the new
-   RVA. Add a `k_builds` row (TimeDateStamp + SizeOfImage from `scripts/repy scripts/peinfo.py`) with the two call
+   RVA. A packed exe holds no readable code: run them on `scripts/repy scripts/unpacked-exe.py
+   <file>` (saved from the running ExitLag) instead. Add a `k_builds` row (TimeDateStamp + SizeOfImage from `scripts/repy scripts/peinfo.py`) with the two call
    sites, rebuild, restart.
    *Done when* `hook` answers `ok <version>`, and after one selftest run the shim log shows the PoE2
    rule dump with no unreadable entries.
 
 7. **Rules.** Compare the dumped rules of every game in `redirector/games.json` with the previous
-   version's table.
-   *Done when* each game's `tcp` covers its proxify rules' ports (updated if they changed), and the
-   new version doc lists the rules.
+   version's table. Then regenerate the catalog entries: `python3 -I scripts/shimctl.py catalog >
+   state/catalog.txt` and `python3 -I redirector/gen-games.py state/catalog.txt
+   redirector/games-catalog.json`. `catalog` relies on the App record layout; if it lists no apps,
+   find a record next to a known game's name (`memscan`, `memdump`) and update the offsets.
+   *Done when* each game's `tcp` covers its proxify rules' ports (updated if they changed), the
+   regenerated `games-catalog.json` has about as many games as before, and the new version doc lists
+   the rules and the catalog counts.
 
 8. **Game.** `scripts/headless.sh stop`; the user runs `./launch.sh` and plays.
    *Done when* the user confirms several minutes of play with connections `via exitlag` and no
