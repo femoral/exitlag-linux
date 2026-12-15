@@ -78,8 +78,9 @@ uses keep-alive and reads `Content-Length` so it does not depend on this.
    `[TCP] local -> remote [process (pid) / app|<no-app>] -> proxify|pass`.
 
 The app's ports therefore decide what the redirector should capture; `docs/versions/` records them
-per build, and the game's `tcp` in `redirector/games.json` has to cover them. Only the basename of the
-reported process path matters, so a game's `exe` can be any path ending in a name the catalog lists.
+per build, and the game's `tcp` (`redirector/games.json`, `games-catalog.json`) has to cover them.
+Only the basename of the reported process path matters, so a game's `exe` can be any path ending
+in a name the catalog lists.
 
 ## After proxify
 
@@ -107,7 +108,7 @@ Sandbox, display and URL bridge are described at the top of `scripts/common.sh`.
 
 | Symptom | Cause | Handling |
 |---|---|---|
-| "An Error has ocurred while loading imports. Wrong DLL present." and no `client.log` (5.25 on) | Themida's unpacker resolves every import by name and stops at one Wine does not export: `iphlpapi` `GetOwnerModuleFrom{Tcp,Udp,Tcp6,Udp6}Entry`, `InitializeIpInterfaceEntry`, `SetIpInterfaceEntry`, `{Get,Set,Free}InterfaceDnsSettings`, `ResolveIpNetEntry2`; `powrprof` `PowerWriteDCValueIndex`, `PowerWriteFriendlyName`, `PowerDuplicateScheme` (Wine's loader just stubs these for an unpacked exe) | the shim (loaded first: the exe's stub import table names `nfapi.dll`) adds them to those DLLs' export tables in its DllMain, as stubs failing with `ERROR_NOT_SUPPORTED` (`fix_exports`). A new one: find it in Wine's exports vs. the 5.24 import list, add it to the shim's table |
+| "An Error has ocurred while loading imports. Wrong DLL present." and no `client.log` (5.25 on) | Themida's unpacker resolves every import by name and stops at one Wine does not export: `iphlpapi` `GetOwnerModuleFrom{Tcp,Udp,Tcp6,Udp6}Entry`, `InitializeIpInterfaceEntry`, `SetIpInterfaceEntry`, `{Get,Set,Free}InterfaceDnsSettings`, `ResolveIpNetEntry2`; `powrprof` `PowerWriteDCValueIndex`, `PowerWriteFriendlyName`, `PowerDuplicateScheme` (Wine's loader just stubs these for an unpacked exe) | the shim (loaded first: the exe's stub import table names `nfapi.dll`) adds them to those DLLs' export tables in its DllMain, as stubs failing with `ERROR_NOT_SUPPORTED` (`fix_exports`). A function Wine does have is left alone. A new one: compare Wine's exports with the last unpacked build's imports (5.24), or ExitLag's later imports, and add it to the shim's table |
 | X error "BadValue … MIT-SHM … X_ShmPutImage", ExitLag exits right after start (5.25 on) | Wine's window surfaces use SysV shared memory; the sandbox has its own IPC namespace, so its segment ids mean other segments (or none) to the X server | test display: Xvfb without MIT-SHM (`scripts/headless.sh`). Not seen so far on a desktop session; if it shows up there, sharing the host's IPC namespace (as Flatpak does for X11 apps) is the usual fix |
 | Window frozen ("Logging in… 0%", "Looking for updates… 0%") while `client.log` shows progress | Qt Quick's default Direct3D 11 RHI stops presenting under wined3d | `QSG_RHI_BACKEND=opengl`, `launch.sh` default |
 | Update check never finishes | (likely the same freeze) | `--skip-update`; upgrades go through `install.sh` |
@@ -141,9 +142,9 @@ Sandbox, display and URL bridge are described at the top of `scripts/common.sh`.
   (40000, 40004, …). The shim keeps one process name per pid and lists each announced connection under
   its pid for the zombie check. Overlapping ports go to the first game. TCP only: UDP is not wired
   (neither the shim's UDP calls nor a UDP path in the redirector).
-- **Game definitions:** `redirector/games.json` (checked by hand) and `redirector/games-catalog.json`
-  (generated from the catalog). Capture is by port for all of the user's
-  programs, so a game whose rules proxify every TCP port, or a huge range, is left out: capturing it
+- **Game definitions:** `redirector/games.json` (checked by hand, wins on equal ids) and
+  `redirector/games-catalog.json` (generated from the catalog). Capture is by port for all of the
+  user's programs, so a game whose rules proxify every TCP port, or a huge range, is left out: capturing it
   would hand all of the user's traffic to ExitLag as that game. Covering those needs per-process
   capture (e.g. nftables `socket cgroupv2` with the game started in its own cgroup).
 - One persistent control connection to the shim (`127.0.0.1:47800`), one request at a time; the shim
@@ -152,8 +153,8 @@ Sandbox, display and URL bridge are described at the top of `scripts/common.sh`.
 ## The app catalog and its rule scripts
 
 At sign-in ExitLag downloads its catalog of apps (thousands, most of them games; counts per build in
-`docs/versions/`) and keeps one record per app: id, category (`Game`, `Launcher`, `Browser`, …), name, search keywords, icon URL, a
-hash, and the app's **rule script**. The shim's `catalog` command finds the records by their layout
+`docs/versions/`) and keeps one record per app: id, category (`Game`, `Launcher`, `Browser`, …),
+name, search keywords, icon URL, a hash, and the app's **rule script**. The shim's `catalog` command finds the records by their layout
 (`docs/versions/<version>.md`) and lists them; `redirector/gen-games.py` turns the scripts into
 redirector entries (`redirector/games-catalog.json`). The records stay in memory after a sign-out.
 
@@ -175,6 +176,8 @@ PROXIFY TCP VIA 1 TCP { file: $game; domain_name: *.login.example.com; remote_po
   `remote_ip` (CIDR), `remote_dc`.
 - Process names are basenames, `\ ` escapes a space, `*` is a wildcard. `DEFINE` names besides
   `game`: `launcher`, `browser`, `anticheat`, `client`, `lobby`, …
+- A `[label]` line starts an optional part, switched by a UI toggle (e.g. `[launcher]`: "Redirect
+  login"). `gen-games.py` includes its ports and names those only it proxifies in the entry's `note`.
 - Many games proxify every TCP port of the process (`PROXIFY TCP { file: $game; }`) or only UDP:
   neither can be captured by port (see "Linux side").
 

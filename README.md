@@ -5,9 +5,9 @@
 Run the [ExitLag](https://www.exitlag.com) Windows client on Linux and route your games'
 connections through it, as you would on Windows.
 
-**Status:** working with ExitLag 5.25.0 and Path of Exile 2 (Steam/Proton). Other games that
-connect over TCP can be added ([Configure a game](#configure-a-game)); games that play over UDP
-are not supported yet.
+**Status:** working with ExitLag 5.25.0 and Path of Exile 2 (Steam/Proton), tested in play. About
+290 more games that connect over TCP come pre-configured from ExitLag's catalog, untested one by one
+([Configure a game](#configure-a-game)); games that play over UDP are not supported yet.
 
 ## Contents
 
@@ -50,7 +50,8 @@ details: [`docs/internals.md`](docs/internals.md).
 - Linux on x86_64, with an X11 display (Xorg, or XWayland on a Wayland desktop: KDE, GNOME,
   Hyprland, … all provide it).
 - An ExitLag account, and its Windows installer (`SetupExitLag-<version>-x64.exe`), downloaded from
-  your account on exitlag.com. Tested with 5.25.0.
+  your account on exitlag.com. This release supports **5.25.0**; each release supports one ExitLag
+  version ([Updating](#using-it)).
 - These packages (exact commands per distribution below):
 
   | Package | Why |
@@ -235,12 +236,21 @@ speak StatusNotifierItem (waybar, quickshell, …) need a bridge such as KDE's `
 `snixembed`. Without a tray, Wine shows a small floating window instead.
 
 **Updating exitlag-linux:** download the new release (or `git pull`), then run step 4 again so
-the system service gets the new redirector. ExitLag's own updater is turned off: a new ExitLag
-version may need a new exitlag-linux release first ([`docs/upgrading.md`](docs/upgrading.md)).
+the system service gets the new redirector, with your `--games` if you chose others than `poe2`
+(it does not remember them). ExitLag's own updater is turned off.
 
-**Upgrading ExitLag from 5.24 to 5.25:** update exitlag-linux first, then
-`./install.sh ~/Downloads/SetupExitLag-5.25.0-x64.exe` and sign in again: 5.25 does not keep the
-5.24 session.
+**Updating ExitLag:** each exitlag-linux release supports one ExitLag version, because the shim
+must carry that version's driver numbers:
+
+| exitlag-linux | ExitLag |
+|---|---|
+| v0.2.0 | 5.25.0 |
+| v0.1.0 | 5.24.0 |
+
+Update exitlag-linux first, then run `./install.sh` with the new installer (step 3). A newer
+ExitLag than the latest release supports needs a new release first
+([`docs/upgrading.md`](docs/upgrading.md)). From 5.24 to 5.25: sign in again afterwards, 5.25 does
+not keep the 5.24 session.
 
 ## Configure a game
 
@@ -304,6 +314,7 @@ and pass it with `EXITLAG_GAMES_FILE=/path/to/my-games.json` or
 | `exe` | The game's process as ExitLag knows it. Only the file name matters (`MyGame.exe`), and it must be one ExitLag lists for that game. |
 | `tcp` | The server ports ExitLag relays for the game. Connections from your user to these ports are captured. |
 | `dest` | Optional: only capture connections to this IPv4 range. |
+| `app`, `note` | Optional, for you: ExitLag's app id, and what of the game is not routed (in generated entries). |
 
 Both `exe` and `tcp` come from ExitLag's own rules for the game, which are not shown in its
 interface. With ExitLag running, `python3 -I scripts/shimctl.py catalog` lists every game's rules,
@@ -398,6 +409,7 @@ The service does not start at boot; `./launch.sh` starts and stops it with ExitL
 | "ExitLag is already running in this prefix" | `./launch.sh --kill` |
 | Asked for the sudo password at every start | Run [Install, step 4](#4-let-the-redirector-start-without-a-password-recommended). |
 | Connections show `via direct` | Enable the game in ExitLag, and make sure you are signed in. |
+| ExitLag stops at start with "Wrong DLL present", or `client.log` says `Nfsdk bad driver version` | Your ExitLag version and the exitlag-linux release do not match ([Updating ExitLag](#using-it)): update exitlag-linux, or install the ExitLag version it supports. |
 | No connections show up at all | The game uses other ports than its `tcp` entry, or UDP (not supported), or it is not in `EXITLAG_GAMES`. |
 | Sign-in with e-mail fails at the captcha | Use Google or Discord. |
 | No tray icon | See **Tray icon** in [Using it](#using-it). |
@@ -434,7 +446,7 @@ session. On NixOS, remove the module from your configuration instead of the seco
 | Path | What |
 |---|---|
 | `install.sh`, `launch.sh` | install ExitLag into the prefix; run it together with the redirector |
-| `redirector/` | the redirector, `games.json`, `system-install.sh`, `redirect.sh` (sudo fallback), `selftest.py` |
+| `redirector/` | the redirector, `games.json` (by hand), `games-catalog.json` + `gen-games.py` (generated from ExitLag's catalog), `system-install.sh`, `redirect.sh` (sudo fallback), `selftest.py` |
 | `shim/` | the shim's sources, `build.sh`, `apply.sh` |
 | `scripts/` | the sandbox (`common.sh`), `headless.sh` (ExitLag on a virtual display), debugging and reverse-engineering tools |
 | `nix/`, `flake.nix` | the NixOS module and its VM test |

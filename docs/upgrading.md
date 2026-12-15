@@ -17,7 +17,8 @@ Record findings in a new `docs/versions/<version>.md` as you go, structured like
 
 2. **Compare the originals.** Compare their version resources (`scripts/repy scripts/peinfo.py
    vendor/original/<file>`) with `shim/nfapi/nfapi.rc`, `shim/nfextlag-stub/driver.rc` and
-   `nf_getExtensionsVersion()` in `shim/nfapi/nfapi.c`, and update the shim to match.
+   `nf_getExtensionsVersion()` in `shim/nfapi/nfapi.c`, and update the shim to match. The shim
+   then no longer works with the previous build (one build per release).
    *Done when* all three agree with the new originals.
 
 3. **Rebuild the shim.** `shim/build.sh --update-def && shim/apply.sh`. `--update-def` regenerates
@@ -44,8 +45,8 @@ Record findings in a new `docs/versions/<version>.md` as you go, structured like
    on a new build. For every row of the previous version's address table, find its anchor in the new
    exe (`scripts/xref.py`, `scripts/disasm.py`), confirm the code shape matches, and record the new
    RVA. A packed exe holds no readable code: run them on `scripts/repy scripts/unpacked-exe.py
-   <file>` (saved from the running ExitLag) instead. Add a `k_builds` row (TimeDateStamp + SizeOfImage from `scripts/repy scripts/peinfo.py`) with the two call
-   sites, rebuild, restart.
+   <file>` (saved from the running ExitLag) instead. Add a `k_builds` row (TimeDateStamp +
+   SizeOfImage from `scripts/repy scripts/peinfo.py`) with the two call sites, rebuild, restart.
    *Done when* `hook` answers `ok <version>`, and after one selftest run the shim log shows the PoE2
    rule dump with no unreadable entries.
 
@@ -61,3 +62,10 @@ Record findings in a new `docs/versions/<version>.md` as you go, structured like
 8. **Game.** `scripts/headless.sh stop`; the user runs `./launch.sh` and plays.
    *Done when* the user confirms several minutes of play with connections `via exitlag` and no
    disconnects. Set the new version doc's status line accordingly.
+
+9. **Publish.** Update the version everywhere it is named: `README.md` (status line, Requirements,
+   the install example, the release/ExitLag table under "Updating ExitLag" with the next release
+   number), `AGENTS.md` ("Working on"), and the previous version doc's status (the last release and
+   commit that support it). Then the release (Actions → release, `version` as in the README table,
+   `dry_run` off) with a note in the release text naming the supported ExitLag version.
+   *Done when* the release lists its tarball and the README table matches it.
