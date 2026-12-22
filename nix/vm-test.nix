@@ -85,7 +85,7 @@ testers.runNixOSTest {
     client.succeed(alice.format("exitlag-run dota-2 -- socat -T5 - TCP:203.0.113.1:21360 </dev/null") + " | grep from-server")
     client.wait_until_succeeds("journalctl -u exitlag-redirect | grep 'dota-2 .*:21360 via direct'")
 
-    client.fail("su alice -c 'systemctl restart sshd.service'")  # polkit rule is scoped to the unit
+    client.fail("su alice -c 'systemctl restart systemd-journald.service'")  # polkit rule is scoped to the unit
     client.succeed("su alice -c 'systemctl stop exitlag-redirect.service'")
     client.fail("nft list table ip exitlag_redirect")
     client.fail("ip rule | grep 0x2f74")

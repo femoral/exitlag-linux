@@ -26,7 +26,7 @@ the shim follows the newest build only (one per release). User-facing setup: `RE
   `catalog` command lists it; `redirector/gen-games.py` turns it into `games-catalog.json`.
 - **announce**: `tcp_connect` / `tcp_connected` / `tcp_closed`, `udp_created` / `udp_closed` to the
   shim, i.e. what the real driver would report.
-- **offload**: ExitLag passed a UDP server for good; the redirector talks to it without the shim.
+- **offload**: ExitLag passed a UDP server for good; the game talks to it without us.
 - **proxify / pass**: ExitLag's per-connection verdict, logged as `[TCP] … -> proxify|pass` in
   `state/home/client.log` (its full debug log).
 - **zombie check**: ExitLag closing relays whose original connection it cannot see; the shim lists

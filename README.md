@@ -347,7 +347,13 @@ and `redirector/gen-games.py` turns them into entries
 ([`docs/internals.md`](docs/internals.md), "The app catalog"). If you check a game in play, please
 contribute its entry so others can use it.
 
-Limit: **IPv4 only.** What a game sends over IPv6 goes direct.
+Limits:
+
+- **IPv4 only.** What a game sends over IPv6 goes direct.
+- **WireGuard VPN through `wg-quick` that takes all traffic:** games' connections through it are not
+  routed; the redirector's log says so. Start such a VPN before ExitLag, not after: its rules would
+  otherwise cut the games' connections off.
+- A UDP conversation that began without ExitLag stays direct until the game reconnects.
 
 ## Build from source
 

@@ -9,10 +9,13 @@
 # nft refuses the per-process rules, the ones by port are installed alone.
 # Routing: datagrams the table marks go to lo, where TPROXY picks them up. If something else drops
 # this rule (systemd-networkd removes foreign ones when it restarts), games' UDP simply goes direct.
+# wg-quick, for a tunnel that takes all traffic, drops whatever is addressed to the tunnel's address
+# from outside but does not come out of the tunnel. That includes what comes from us over lo, so
+# games' connections through such a tunnel are left alone.
 set -eu
 MARK=0x2f74  # UDP_MARK in exitlag-redirect.py
 TABLE=47802
-PREF=100     # before the rules of VPN clients
+PREF=100
 
 drop_route() {
   while "$ip" -4 rule del pref $PREF fwmark $MARK lookup $TABLE 2>/dev/null; do :; done
@@ -25,14 +28,23 @@ case $action in
   apply)
     user=${1:?}
     shift
-    rules=$("$@" --print-nft "$user")
+    print() { "$@" --print-nft "$user"; }
+    for oif in $("$nft" list ruleset ip 2>/dev/null |
+        sed -n 's/.*iifname != "\([A-Za-z0-9_.=+-]*\)".* fib saddr type != local .*drop.*/\1/p' | sort -u); do
+      echo "exitlag-redirect: games' connections through the VPN interface $oif (wg-quick) are not routed" >&2
+      set -- "$@" --skip-oif "$oif"
+    done
+    rules=$(print "$@")
     # route first: a marked datagram must find it
-    "$ip" -4 route replace local default dev lo table $TABLE
-    "$ip" -4 rule show pref $PREF | grep -q "fwmark $MARK " || "$ip" -4 rule add pref $PREF fwmark $MARK lookup $TABLE
-    if ! printf '%s\n' "$rules" | "$nft" -f -; then
-      echo "exitlag-redirect: rules refused, trying without the per-process ones and UDP" >&2
-      "$@" --print-nft "$user" --tcp-ports-only | "$nft" -f - || { drop_route; exit 1; }
-    fi ;;
+    if "$ip" -4 route replace local default dev lo table $TABLE &&
+       { "$ip" -4 rule show pref $PREF | grep -q "fwmark $MARK " || "$ip" -4 rule add pref $PREF fwmark $MARK lookup $TABLE; } &&
+       printf '%s\n' "$rules" | "$nft" -f -; then
+      exit 0
+    fi
+    echo "exitlag-redirect: rules refused, trying without the per-process ones and UDP" >&2
+    drop_route
+    rules=$(print "$@" --tcp-ports-only)
+    printf '%s\n' "$rules" | "$nft" -f - ;;
   remove)
     "$nft" delete table ip exitlag_redirect 2>/dev/null || true
     drop_route ;;

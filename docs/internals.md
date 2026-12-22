@@ -64,8 +64,7 @@ Unlike TCP, ExitLag handles every UDP datagram itself. An **endpoint** is one lo
 process, whatever the number of servers it talks to.
 
 - `udpCreated(id, info)`: `NF_UDP_CONN_INFO` (packed, 34 bytes): +0 processId, +4 ip_family,
-  +6 localAddress[28]. `udpClosed(id, info)` ends it (`info` unused); its relayed connections are kept
-  "detached" for a while and reused when the same local port and server come back.
+  +6 localAddress[28]. `udpClosed(id, info)` ends it (`info` unused).
   `udpConnectRequest` only serves ExitLag's DNS override; the shim does not send it.
 - `udpSend(id, remote[28], data, len, options)`: a datagram the process sends. `options`
   (`NF_UDP_OPTIONS`, packed: flags u32, optionsLength i32, options[1]) must not be NULL: ExitLag copies
@@ -80,11 +79,19 @@ process, whatever the number of servers it talks to.
   | drop | none |
   | unknown endpoint | `nf_udpPostSend`, then `nf_udpDisableFiltering(id)` |
 
+- **A relay stays bound to the endpoint that opened it.** Relays are looked up by local port, server
+  address and server port; while one lives, a datagram from another endpoint with the same local port
+  goes into it, but its replies still name the first endpoint. `udpClosed` closes the endpoint's relays,
+  except for apps with "UDP bridges reuse" (remote config `win_reuse_udp_bridges`), whose relays are only
+  *detached*: replies are dropped (`Ignore downstream for detatched connection`) until a **new** local
+  port of the same app contacts the same server. The same local port never revives one. So an endpoint
+  must be announced once and live exactly as long as the game's socket; closing it early, or announcing
+  the socket again under another id, leaves the game without replies.
 - Relay replies come from other threads, later, through `nf_udpPostReceive(id, remote, data, len,
   options)`, with the game server as `remote`.
 - `udpReceive` is for datagrams that arrive for a filtered endpoint from the network. ExitLag gives them
-  back with `nf_udpPostReceive` unless it relays that connection. The shim never calls it: what ExitLag
-  passes, the redirector exchanges with the server itself.
+  back with `nf_udpPostReceive` unless it relays that connection. The shim never calls it: the
+  answers to what ExitLag passes reach the game without us.
 - `nf_udpEnableFiltering(id)` is called for every endpoint when rules or routes change ("Reset UDP
   socket"): the offloads are void, ask again. It can come while a `udpSend` runs on another thread.
 - `nf_setUDPFlowCtl` and the other flow-control calls belong to its traffic shaper; ignored.
@@ -187,25 +194,39 @@ Sandbox, display and URL bridge are described at the top of `scripts/common.sh`.
 **UDP:** `SO_ORIGINAL_DST` does not exist for UDP, so it is diverted with TPROXY: a `route` chain in
 `output` marks the datagram (0x2f74), a routing rule sends that mark to a table whose only route is
 "everything is local, on lo", and in `prerouting` `tproxy` assigns it to the redirector's socket, with
-its destination intact (`IP_RECVORIGDSTADDR`). Replies are packets built on a raw socket, with the
-*server's* address as source: sockets bound to that address would collide with local ones on the same
-port, the game's own included, and need more privileges below port 1024. `CAP_NET_RAW` covers both
-this and TPROXY, and is the redirector's only privilege. Reverse-path filters do not get in the way:
-datagrams looped over lo keep their route and skip the check.
+its destination intact (`IP_RECVORIGDSTADDR`). From there the redirector sends packets built on a raw
+socket, since sockets bound to these addresses would collide with local ones on the same port, the
+game's own included, and need more privileges below port 1024:
+
+- **relayed:** ExitLag's replies go to the game with the *server's* address as source;
+- **passed**, or without ExitLag: the datagram goes to the server with the *game's* address and port as
+  source, as if never diverted. The answer reaches the game directly, ICMP errors included.
+
+`CAP_NET_RAW` covers this and TPROXY, and is the redirector's only privilege. Reverse-path filters do
+not get in the way: datagrams looped over lo keep their route and skip the check.
 `redirector/rules.sh` installs and removes table, rule and route. If something else deletes the routing
 rule (systemd-networkd removes foreign ones when it restarts), games' UDP goes direct, unrouted.
 
-- A peer that contacts the game first (hosting, peer to peer) reaches it directly, and the game's
-  answers go out directly too (`ct direction reply`), from the port the peer knows. For that to hold,
-  the redirector's own replies are not tracked (`udp_replies`): otherwise a reply after conntrack
-  forgot the game's connection would look like such a peer.
-- One flow per game socket = one endpoint for ExitLag, forgotten after 180 s without a datagram.
+- **Conversations that connection tracking has seen answered are left alone** (`ct state established`):
+  servers ExitLag passed, peers that contacted the game first (hosting, peer to peer), and whatever was
+  already going when the rules were loaded, since diverting it would change the address the server sees.
+  They stay direct until conntrack forgets them (by default after 2 minutes of silence), even if ExitLag
+  starts or changes its rules meanwhile. What ExitLag relays must never look answered, so the
+  redirector's replies to the game are not tracked (`udp_replies`).
+- One flow per game socket = one endpoint for ExitLag, for as long as sock_diag finds the socket ("A relay
+  stays bound…" above). If another game's socket takes the port over, the endpoint is closed and a new
+  one announced. After a restart, the redirector announces the sockets again and the shim answers with
+  the endpoint it already has.
+- **wg-quick**, for a tunnel that takes all traffic, installs a rule that drops packets addressed to the
+  tunnel's address which do not come out of the tunnel, and that includes ours, looped over lo.
+  `rules.sh` finds that rule in the nftables ruleset and leaves connections through such an interface
+  alone, with a message. It looks once, when the rules are loaded.
 - Datagrams go to the shim over a datagram channel (UDP on the control channel's port, frames
   described in `shim/nfapi/nfapi.c`, "UDP endpoints"). The shim sees from the calls ExitLag makes inside
   `udpSend` whether it passed the datagram, and hands it back for the redirector to send. Once
   ExitLag offloads a server, the redirector talks to it without the shim.
-- Cost of the detour, local round trip in `tests/e2e` (median): 0.04 ms without capture, 0.1 ms
-  passed, 0.4 ms through the shim under Wine and back.
+- Cost of the detour, local round trip in `tests/e2e` (median): 0.05 ms without capture and
+  once passed, 0.4 ms through the shim under Wine and back.
 - IPv4 only: a game's IPv6 traffic is not captured.
 
 **Announcements:** each game has a made-up pid, derived from its id so that it stays the same
