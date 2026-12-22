@@ -58,6 +58,39 @@ uses keep-alive and reads `Content-Length` so it does not depend on this.
 - `nf_setRulesEx` receives a fixed set of allow-rules (loopback and similar); nothing is captured by
   rule. The per-connection decision happens in the handler.
 
+### UDP
+
+Unlike TCP, ExitLag handles every UDP datagram itself. An **endpoint** is one local socket of a
+process, whatever the number of servers it talks to.
+
+- `udpCreated(id, info)`: `NF_UDP_CONN_INFO` (packed, 34 bytes): +0 processId, +4 ip_family,
+  +6 localAddress[28]. `udpClosed(id, info)` ends it (`info` unused); its relayed connections are kept
+  "detached" for a while and reused when the same local port and server come back.
+  `udpConnectRequest` only serves ExitLag's DNS override; the shim does not send it.
+- `udpSend(id, remote[28], data, len, options)`: a datagram the process sends. `options`
+  (`NF_UDP_OPTIONS`, packed: flags u32, optionsLength i32, options[1]) must not be NULL: ExitLag copies
+  9 + optionsLength bytes and hands them back with the replies. The decision is per endpoint and
+  server, made on the first datagram by the same matcher as for TCP, logged as `[UDP] … -> proxify|pass`,
+  and **visible in the calls made before `udpSend` returns**:
+
+  | Decision | Calls inside `udpSend` |
+  |---|---|
+  | pass | `nf_udpPostSend` with the same data (the driver sends it), then, except for DNS, `nf_udpAddRemoteAddrRule(id, {ip[16], port, 1})`: "Offload", this endpoint's traffic with that server need not come here any more |
+  | proxify | none: the data is copied to a queue (at most 1024 datagrams, 16 KiB each) that ExitLag's own threads relay |
+  | drop | none |
+  | unknown endpoint | `nf_udpPostSend`, then `nf_udpDisableFiltering(id)` |
+
+- Relay replies come from other threads, later, through `nf_udpPostReceive(id, remote, data, len,
+  options)`, with the game server as `remote`.
+- `udpReceive` is for datagrams that arrive for a filtered endpoint from the network. ExitLag gives them
+  back with `nf_udpPostReceive` unless it relays that connection. The shim never calls it: what ExitLag
+  passes, the redirector exchanges with the server itself.
+- `nf_udpEnableFiltering(id)` is called for every endpoint when rules or routes change ("Reset UDP
+  socket"): the offloads are void, ask again. It can come while a `udpSend` runs on another thread.
+- `nf_setUDPFlowCtl` and the other flow-control calls belong to its traffic shaper; ignored.
+- There is **no UDP zombie check**: the closer reads the TCP table only. `GetExtendedUdpTable` serves to
+  find the owner of an endpoint announced without a pid.
+
 ## How ExitLag decides, per connection
 
 1. **Own traffic:** connections from ExitLag's own pid are ignored.
@@ -75,10 +108,11 @@ uses keep-alive and reads `Content-Length` so it does not depend on this.
    region / automatically). No matching rule → `pass`.
 6. **Decision:** `proxify` rewrites `remoteAddress` to the local proxy `127.0.0.1:<port>`; `pass`
    leaves it alone. Both are logged as
-   `[TCP] local -> remote [process (pid) / app|<no-app>] -> proxify|pass`.
+   `[TCP] local -> remote [process (pid) / app|<no-app>] -> proxify|pass` (`[UDP]` likewise).
 
-The app's ports therefore decide what the redirector should capture; `docs/versions/` records them
-per build, and the game's `tcp` (`redirector/games.json`, `games-catalog.json`) has to cover them.
+For capture by port, the app's ports therefore decide what the redirector should take: the game's
+`tcp` and `udp` (`redirector/games.json`, `games-catalog.json`) have to cover them; `docs/versions/`
+records them per build.
 Only the basename of the reported process path matters, so a game's `exe` can be any path ending
 in a name the catalog lists.
 
@@ -130,25 +164,53 @@ Sandbox, display and URL bridge are described at the top of `scripts/common.sh`.
 
 ## Linux side
 
-- nftables `nat output` **REDIRECT** of the user's uid and the app's ports to the redirector.
-  For locally originated connections the redirected socket keeps its original source address, and
-  `SO_ORIGINAL_DST` on the accepted socket yields the original destination.
-- The redirector runs as another user (root under `redirect.sh`, a systemd dynamic user under
-  `nix/module.nix`), outside the uid match, so its direct connections (ExitLag passed, or is not
-  running) are not redirected again.
-- **Several games:** one rule per selected game (its ports, optional destination prefix), all to the
-  same listen port. The redirector picks the game by the original destination, the first match in
-  the selection order, and announces the connection with that game's `exe` and its own made-up pid
-  (40000, 40004, …). The shim keeps one process name per pid and lists each announced connection under
-  its pid for the zombie check. Overlapping ports go to the first game. TCP only: UDP is not wired
-  (neither the shim's UDP calls nor a UDP path in the redirector).
-- **Game definitions:** `redirector/games.json` (checked by hand, wins on equal ids) and
-  `redirector/games-catalog.json` (generated from the catalog). Capture is by port for all of the
-  user's programs, so a game whose rules proxify every TCP port, or a huge range, is left out: capturing it
-  would hand all of the user's traffic to ExitLag as that game. Covering those needs per-process
-  capture (e.g. nftables `socket cgroupv2` with the game started in its own cgroup).
-- One persistent control connection to the shim (`127.0.0.1:47800`), one request at a time; the shim
-  multiplexes up to 8 clients. Protocol: comment block "Control channel" in `shim/nfapi/nfapi.c`.
+**Which traffic is captured** (nftables table `exitlag_redirect`, `exitlag-redirect.py --print-nft`):
+
+- **By process:** `exitlag-run <id>` starts a game in a scope `exitlaggame-<id>-<pid>.scope` of the
+  user's systemd manager, below `exitlaggame.slice`. The rules match the slice's cgroup (`socket
+  cgroupv2`; children inherit it). nftables resolves the path to a cgroup **when the rules are
+  loaded**, so `launch.sh` starts the slice before the unit loads them. The redirector asks the kernel
+  for the cgroup of each connection's socket (sock_diag, `INET_DIAG_CGROUP_ID`, no privileges needed; the
+  id is the inode of the cgroup's directory) and reads the game id from the scope's name. Private
+  networks and DNS stay out: ExitLag passes them anyway.
+- **By port:** the ports of the games selected with `--games`, for all of the user's programs. The
+  redirector picks the first selected game whose ports match.
+- **Never ExitLag's own traffic:** ExitLag runs as the same user and its relays use arbitrary ports, UDP
+  included, so a game's port range could feed its relay traffic back to it. `launch.sh` runs it in
+  `exitlagclient.slice`, which the rules accept first. Without that slice, UDP is not captured by port.
+- The redirector runs as another user (root under `redirect.sh`, a dynamic user as a system unit),
+  outside the uid match, so its direct connections are not captured again.
+
+**TCP:** `nat output` REDIRECT. The redirected socket keeps its original source address, and
+`SO_ORIGINAL_DST` on the accepted socket yields the original destination.
+
+**UDP:** `SO_ORIGINAL_DST` does not exist for UDP, so it is diverted with TPROXY: a `route` chain in
+`output` marks the datagram (0x2f74), a routing rule sends that mark to a table whose only route is
+"everything is local, on lo", and in `prerouting` `tproxy` assigns it to the redirector's socket, with
+its destination intact (`IP_RECVORIGDSTADDR`). Replies are sent from sockets bound to the *server's*
+address (`IP_TRANSPARENT`: needs `CAP_NET_RAW`, the redirector's only privilege). Reverse-path filters do
+not get in the way: datagrams looped over lo keep their route and skip the check.
+`redirector/rules.sh` installs and removes table, rule and route. If something else deletes the routing
+rule (systemd-networkd removes foreign ones when it restarts), games' UDP goes direct, unrouted.
+
+- One flow per game socket = one endpoint for ExitLag, forgotten after 180 s without a datagram.
+- Datagrams go to the shim over a datagram channel (UDP on the control channel's port, frames
+  described in `shim/nfapi/nfapi.c`, "UDP endpoints"). The shim sees from the calls ExitLag makes inside
+  `udpSend` whether it passed the datagram, and hands it back for the redirector to send. Once
+  ExitLag offloads a server, the redirector talks to it without the shim.
+- Cost of the detour, local round trip in `tests/e2e` (median): 0.04 ms without capture, 0.1 ms
+  passed, 0.4 ms through the shim under Wine and back.
+- IPv4 only: a game's IPv6 traffic is not captured.
+
+**Announcements:** each game has a made-up pid, derived from its id so that it stays the same
+across redirector restarts; the shim keeps one process name per pid. One persistent control
+connection to the shim (`127.0.0.1:47800`), one request at a time; the shim multiplexes up to 8 clients.
+Protocol: comment block "Control channel" in `shim/nfapi/nfapi.c`.
+
+**Game definitions:** `redirector/games.json` (checked by hand, wins on equal ids) and
+`redirector/games-catalog.json` (generated from the catalog). An entry without `tcp` and `udp` can only
+be captured by process: its rules proxify every port of the process, or a huge range, and by port that
+would hand all of the user's traffic to ExitLag as that game.
 
 ## The app catalog and its rule scripts
 
@@ -178,8 +240,8 @@ PROXIFY TCP VIA 1 TCP { file: $game; domain_name: *.login.example.com; remote_po
   `game`: `launcher`, `browser`, `anticheat`, `client`, `lobby`, …
 - A `[label]` line starts an optional part, switched by a UI toggle (e.g. `[launcher]`: "Redirect
   login"). `gen-games.py` includes its ports and names those only it proxifies in the entry's `note`.
-- Many games proxify every TCP port of the process (`PROXIFY TCP { file: $game; }`) or only UDP:
-  neither can be captured by port (see "Linux side").
+- Most games proxify every port of the process (`PROXIFY UDP { file: $game; }`): those cannot be
+  captured by port, only by process (see "Linux side").
 
 ## Other observations
 

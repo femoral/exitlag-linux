@@ -4,22 +4,23 @@
   python3 -I redirector/gen-games.py state/catalog.txt redirector/games-catalog.json
 
 Input: the shim's `catalog` reply, one `app {json}` line per app (id, category, name, rule script).
-Output: one entry per game the redirector can capture by port, keyed by an id made from its name.
+Output: one entry per game that ExitLag relays anything of, keyed by an id made from its name.
 Entries already in games.json (hand-checked, matched by their "app" number) are left out.
 
 From a game's rule script (language in docs/internals.md, "App rule scripts"):
-  exe  a process name from `DEFINE { game: … }`: the first that is no wildcard and not Steam or a
-       browser if there is one (a wildcard `*` is dropped: it matches empty). ExitLag applies the
-       same rules to every name in the list.
-  tcp  the remote ports of every PROXIFY rule for TCP or any protocol that applies to $game, minus
-       ports an earlier unconditional PASS already let through, minus COMMON_PORTS. Ports that
-       only rules under a "[label]" (an optional part, e.g. the login/launcher option) proxify are
-       named in the entry's "note".
-A game is left out when a TCP rule names no ports and no hosts (all of the process's TCP: the
-redirector selects connections by port for the whole user, so it would capture everything), when its
-ports span more than MAX_PORTS, or when it plays over UDP only. Rules for any port to some hosts
-(domain_name, remote_ip) cannot be captured by port: the entry keeps the rest and names them in
-its "note". Counts per reason left out go to stderr.
+  exe       a process name from `DEFINE { game: … }`: the first that is no wildcard and not Steam or a
+            browser if there is one (a wildcard `*` is dropped: it matches empty). ExitLag applies the
+            same rules to every name in the list.
+  tcp, udp  for capture by port, per protocol: the remote ports of every PROXIFY rule for it (or for
+            any protocol) that applies to $game, minus ports an earlier unconditional PASS already let
+            through, minus COMMON_PORTS. Ports that only rules under a "[label]" (an optional part,
+            e.g. the login/launcher option) proxify are named in the entry's "note".
+Capture by port takes the ports of all the user's programs, so a protocol gets none when a rule names
+neither ports nor hosts (all of the process's), or when its ports span more than MAX_PORTS. Rules for
+any port to some hosts (domain_name, remote_ip) cannot be captured by port either. The "note" says
+what of such a game only `exitlag-run` routes; an entry without tcp and udp is for exitlag-run alone.
+`VIA n TCP|UDP` (the relay's transport) and DROP are ExitLag's business only.
+Counts go to stderr.
 """
 import json
 import pathlib
@@ -27,8 +28,13 @@ import re
 import sys
 import unicodedata
 
-# never captured: other programs of the user's use them all the time (DNS, web, mail, ssh, ftp)
-COMMON_PORTS = {21, 22, 25, 53, 80, 110, 143, 443, 465, 587, 853, 993, 995, 8080, 8443, 8888}
+# never captured by port: other programs of the user's use them all the time
+COMMON_PORTS = {
+    # DNS, web, mail, ssh, ftp
+    "TCP": {21, 22, 25, 53, 80, 110, 143, 443, 465, 587, 853, 993, 995, 8080, 8443, 8888},
+    # DNS, DHCP, NTP, NetBIOS, QUIC, IPsec, SSDP, STUN/TURN, mDNS, LLMNR, WireGuard
+    "UDP": {53, 67, 68, 123, 137, 138, 443, 500, 853, 1900, 3478, 3479, 4500, 5353, 5355, 8443, 19302, 51820},
+}
 MAX_PORTS = 2000
 SHARED_PROCS = {"steam.exe", "firefox.exe", "chrome.exe", "msedge.exe", "opera.exe", "iexplore.exe",
                 "vivaldi.exe", "brave.exe"}
@@ -71,63 +77,76 @@ def parse_script(script):
     return defines, rules
 
 
+def by_port(rules, proto):
+    """What `proto` traffic these rules proxify -> (ports, those only an optional part names, hosts
+    reached on any port, whether capture by port is out of the question)."""
+    ports, optional, passed, hosts, too_wide = set(), set(), set(), [], False
+    for r in rules:
+        f = r["fields"]
+        if r["proto"] not in (proto, None):  # no protocol: TCP and UDP
+            continue
+        if r["action"] == "PASS" and set(f) <= {"file", "remote_port"}:
+            for lo, hi in port_list(f.get("remote_port", [])) or []:
+                passed.update(p for p in range(lo, hi + 1) if p not in ports)
+        if r["action"] == "PROXIFY":
+            if "remote_port" not in f:
+                limited = f.get("domain_name") or f.get("remote_ip") or f.get("remote_dc")
+                hosts.extend(limited or [])
+                too_wide |= not limited
+                continue
+            ranges = port_list(f["remote_port"])
+            if ranges is None:  # "except" in the list
+                too_wide = True
+                continue
+            for lo, hi in ranges:
+                (optional if r["label"] else ports).update(p for p in range(lo, hi + 1) if p not in passed)
+    optional -= ports
+    common = COMMON_PORTS[proto]
+    too_wide |= len((ports | optional) - common) > MAX_PORTS
+    return (ports | optional) - common, optional - common, hosts, too_wide
+
+
 def game_entry(app):
     """-> (entry, None) or (None, reason it is left out)."""
     defines, rules = parse_script(app["script"])
     procs = defines.get("game", [])
     if not procs:
-        return None, "no game process"
+        return None, "without a game process"
     names = {p.lower() for p in procs}
 
     def for_game(rule):
         files = rule["fields"].get("file")
         return not files or any(f == "$game" or f.lower() in names for f in files)
 
-    tcp, passed, all_ports, udp, missed, optional = set(), set(), False, False, [], set()
-    for r in filter(for_game, rules):
-        f, tcp_rule = r["fields"], r["proto"] in ("TCP", None)
-        if r["action"] == "PROXIFY" and r["proto"] in ("UDP", None):  # no protocol: TCP and UDP
-            udp = True
-        if r["action"] == "PASS" and tcp_rule and set(f) <= {"file", "remote_port"}:
-            for lo, hi in port_list(f.get("remote_port", [])) or []:
-                passed.update(p for p in range(lo, hi + 1) if p not in tcp)
-        if r["action"] == "PROXIFY" and tcp_rule:
-            if "remote_port" not in f:
-                limited = f.get("domain_name") or f.get("remote_ip") or f.get("remote_dc")
-                if limited:  # any port, but only to these hosts: not capturable by port
-                    missed.extend(limited)
-                else:
-                    all_ports = True
-                continue
-            ranges = port_list(f["remote_port"])
-            if ranges is None:
-                return None, "unreadable ports"
-            for lo, hi in ranges:
-                new = {p for p in range(lo, hi + 1) if p not in passed}
-                (optional if r["label"] else tcp).update(new)
-    if all_ports:
-        return None, "all TCP ports of the process"
-    optional -= tcp  # ports only a "[launcher]"-style part proxifies
-    tcp |= optional
-    tcp -= COMMON_PORTS
-    optional -= COMMON_PORTS
-    if not tcp:
-        return None, "only host-limited TCP rules" if missed else ("UDP only" if udp else "no TCP rule")
-    if len(tcp) > MAX_PORTS:
-        return None, f"more than {MAX_PORTS} ports"
+    rules = list(filter(for_game, rules))
+    if not any(r["action"] == "PROXIFY" for r in rules):
+        return None, "without a proxify rule"
     # any name in the list gets the same rules; prefer the game's own over shared programs
     exe = min(procs, key=lambda p: ("*" in p, p.lower() in SHARED_PROCS)).replace("*", "")
-    entry = {"name": app["name"], "exe": "C:\\Games\\" + exe, "tcp": ranges_text(tcp), "app": app["id"]}
-    notes = []  # not "udp": that key will hold UDP ports like "tcp" once UDP is routed
-    if optional:
-        notes.append(f"ports {ranges_text(optional)} only with an optional part of ExitLag's rules "
-                     "(e.g. its login/launcher option)")
-    if udp:
-        notes.append("its UDP is not routed yet")
-    if missed:
-        notes.append("not routed: any port to " + ", ".join(dict.fromkeys(missed)))
-    if notes:
-        entry["note"] = "; ".join(notes)
+    entry = {"name": app["name"], "exe": "C:\\Games\\" + exe}
+    options, launched, all_hosts = [], [], []
+    for proto in ("TCP", "UDP"):
+        ports, optional, hosts, too_wide = by_port(rules, proto)
+        if too_wide:
+            launched.append(f"its {proto}")
+            continue
+        if ports:
+            entry[proto.lower()] = ranges_text(ports)
+        if optional:
+            options.append(f"{proto} {ranges_text(optional)}")
+        all_hosts += hosts
+    entry["app"] = app["id"]
+    if "tcp" in entry or "udp" in entry:
+        notes = []
+        if options:
+            notes.append(f"{' and '.join(options)} only with an optional part of ExitLag's rules (e.g. its "
+                         "login/launcher option)")
+        if all_hosts:
+            launched.append("any port to " + ", ".join(dict.fromkeys(all_hosts)))
+        if launched:
+            notes.append("only exitlag-run routes " + " and ".join(launched))
+        if notes:
+            entry["note"] = "; ".join(notes)
     return entry, None
 
 
@@ -178,8 +197,11 @@ def main():
     with open(sys.argv[2], "w") as f:
         json.dump(dict(sorted(out.items())), f, indent=1, ensure_ascii=False)
         f.write("\n")
-    print(f"{sys.argv[2]}: {len(out)} games; left out: "
-          + ", ".join(f"{n} {why}" for why, n in sorted(reasons.items(), key=lambda x: -x[1])), file=sys.stderr)
+    kinds = [("tcp" in g, "udp" in g) for g in out.values()]
+    partly = sum("exitlag-run" in g.get("note", "") for g in out.values())
+    print(f"{sys.argv[2]}: {len(out)} games; by port: {kinds.count((True, False))} TCP, {kinds.count((False, True))} UDP, "
+          f"{kinds.count((True, True))} both ({partly} of them only in part); by process only: {kinds.count((False, False))}; "
+          + "left out: " + (", ".join(f"{n} {why}" for why, n in reasons.items()) or "none"), file=sys.stderr)
 
 
 if __name__ == "__main__":

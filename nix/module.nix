@@ -1,9 +1,10 @@
 # services.exitlag-redirect: redirect a user's game connections into ExitLag while ExitLag runs.
 #
 # The unit is not started at boot. ./launch.sh starts it with ExitLag and stops it when ExitLag exits;
-# `user` may do both without a password (polkit). The nftables table is installed by the unit's
-# privileged ExecStartPre and removed on stop; the redirector itself runs as a dynamic user, outside
-# the rule's uid match.
+# `user` may do both without a password (polkit). The nftables table and a routing rule are installed
+# by the unit's privileged ExecStartPre (redirector/rules.sh) and removed on stop; the redirector itself
+# runs as a dynamic user, outside the rules' uid match, with CAP_NET_RAW only (to answer the games'
+# UDP from the servers' addresses).
 {
   config,
   lib,
@@ -18,6 +19,7 @@ let
     root = ../redirector;
     fileset = lib.fileset.unions [
       ../redirector/exitlag-redirect.py
+      ../redirector/rules.sh
       ../redirector/games.json
       ../redirector/games-catalog.json
     ];
@@ -36,11 +38,18 @@ let
     ]
   );
   python = lib.getExe pkgs.python3;
-  nft = lib.getExe pkgs.nftables;
-  applyRules = pkgs.writeShellScript "exitlag-redirect-rules" ''
-    set -euo pipefail
-    rules=$(${python} ${args} --print-nft ${lib.escapeShellArg cfg.user})
-    ${nft} -f - <<<"$rules"
+  user = lib.escapeShellArg cfg.user;
+  rules =
+    action: rest:
+    pkgs.writeShellScript "exitlag-redirect-${action}" ''
+      PATH=${lib.makeBinPath [ pkgs.gnugrep ]}
+      exec ${pkgs.runtimeShell} ${redirector}/rules.sh ${action} \
+        ${lib.getExe pkgs.nftables} ${lib.getExe' pkgs.iproute2 "ip"} ${rest}
+    '';
+  applyRules = rules "apply" "${user} ${python} ${args}";
+  exitlagRun = pkgs.runCommandLocal "exitlag-run" { } ''
+    install -D -m 0755 ${../exitlag-run} $out/bin/exitlag-run
+    patchShebangs $out/bin
   '';
   nftablesModule = config.networking.nftables.enable;
 in
@@ -51,16 +60,17 @@ in
     user = lib.mkOption {
       type = lib.types.str;
       example = "alice";
-      description = "User whose game connections are redirected, and who may start and stop the unit.";
+      description = "User whose game connections are captured, and who may start and stop the unit.";
     };
 
     games = lib.mkOption {
       type = lib.types.nonEmptyListOf lib.types.str;
       default = [ "poe2" ];
       description = ''
-        Game ids to redirect: keys of redirector/games.json, redirector/games-catalog.json
+        Ids of the games to capture by port: keys of redirector/games.json, redirector/games-catalog.json
         (`exitlag-redirect.py --list` finds them) or of `extraGames`. A connection goes to
-        the first game whose ports (and destination) match.
+        the first game whose ports (and destination) match. Games started with
+        `exitlag-run <id>` need not be listed.
       '';
     };
 
@@ -79,9 +89,16 @@ in
               description = "Windows process path reported to ExitLag; its basename must be one ExitLag knows for the game.";
             };
             tcp = lib.mkOption {
-              type = lib.types.str;
+              type = lib.types.nullOr lib.types.str;
+              default = null;
               example = "27015-27030, 7000";
               description = "Remote TCP ports to capture (the game's proxify rules in ExitLag).";
+            };
+            udp = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              example = "27015-27030";
+              description = "Remote UDP ports to capture. Without `tcp` and `udp`, start the game with `exitlag-run`.";
             };
             dest = lib.mkOption {
               type = lib.types.nullOr lib.types.str;
@@ -107,13 +124,15 @@ in
       serviceConfig = {
         ExecStartPre = "+${applyRules}";
         ExecReload = "+${applyRules}";
-        ExecStart = "${python} ${args}";
-        ExecStopPost = "-+${nft} delete table ip exitlag_redirect";
+        ExecStart = "${python} ${args} --user ${user}";
+        ExecStopPost = "-+${rules "remove" ""}";
         Restart = "on-failure";
         RestartSec = 2;
 
         DynamicUser = true;
-        CapabilityBoundingSet = "";
+        CapabilityBoundingSet = "CAP_NET_RAW"; # IP_TRANSPARENT
+        AmbientCapabilities = "CAP_NET_RAW";
+        LimitNOFILE = 8192;
         NoNewPrivileges = true;
         PrivateDevices = true;
         ProtectHome = true;
@@ -129,6 +148,7 @@ in
           "AF_INET"
           "AF_INET6"
           "AF_UNIX"
+          "AF_NETLINK" # sock_diag: which cgroup a connection belongs to
         ];
         RestrictNamespaces = true;
         RestrictRealtime = true;
@@ -142,6 +162,8 @@ in
         UMask = "0077";
       };
     };
+
+    environment.systemPackages = [ exitlagRun ];
 
     security.polkit.enable = true;
     security.polkit.extraConfig = ''

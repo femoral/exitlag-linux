@@ -1,6 +1,7 @@
 # exitlag-linux
 
-Runs the ExitLag Windows client under Wine and routes Path of Exile 2 (Proton) through its relays.
+Runs the ExitLag Windows client under Wine and routes games (Path of Exile 2 is the reference)
+through its relays.
 ExitLag's NetFilter SDK driver is replaced by our **shim** (`nfapi.dll` in the Wine prefix), which a
 Linux **redirector** feeds with the game's connections. Working on ExitLag 5.25.0 (Themida-packed);
 the shim follows the newest build only (one per release). User-facing setup: `README.md`.
@@ -8,19 +9,24 @@ the shim follows the newest build only (one per release). User-facing setup: `RE
 ## Vocabulary
 
 - **shim**: `shim/nfapi/nfapi.c`, ExitLag's driver API. Control channel on `127.0.0.1:47800`.
-- **redirector**: `redirector/`: nftables REDIRECT → **announce** → splice through ExitLag's
-  local proxy, or direct. Started and stopped by `launch.sh`: the `exitlag-redirect` system unit
+- **redirector**: `redirector/`: capture (nftables, `rules.sh`) → **announce** → through ExitLag, or
+  direct. TCP: REDIRECT, spliced through ExitLag's local proxy. UDP: TPROXY, datagrams to the shim's
+  **datagram channel** and back. Started and stopped by `launch.sh`: the `exitlag-redirect` system unit
   when installed (`redirector/system-install.sh`, or `nix/module.nix` on NixOS), else
   `redirector/redirect.sh` via sudo.
 - **deps**: where Wine, bash, nft, python3, MinGW come from: the pinned nixpkgs, or the host's
   packages (`EXITLAG_DEPS=nix|host`; default nix when installed). `scripts/common.sh`: `tool`,
   `resolve_deps`. Both must keep working.
+- **capture by process / by port**: `exitlag-run <game>` puts a game in a cgroup below
+  `exitlaggame.slice`, whose traffic is taken; or the ports of the games in `--games`, for all of the
+  user's programs. ExitLag itself runs in `exitlagclient.slice`, never captured.
 - **game**: an entry in `redirector/games.json` (checked by hand) or `redirector/games-catalog.json`
-  (generated): process path reported to ExitLag + TCP ports.
+  (generated): process path reported to ExitLag, and TCP/UDP ports if it can be captured by port.
 - **catalog**: ExitLag's app list with each app's rule script, downloaded at sign-in. The shim's
   `catalog` command lists it; `redirector/gen-games.py` turns it into `games-catalog.json`.
-- **announce**: `tcp_connect` / `tcp_connected` / `tcp_closed` to the shim, i.e. what the real driver
-  would report.
+- **announce**: `tcp_connect` / `tcp_connected` / `tcp_closed`, `udp_created` / `udp_closed` to the
+  shim, i.e. what the real driver would report.
+- **offload**: ExitLag passed a UDP server for good; the redirector talks to it without the shim.
 - **proxify / pass**: ExitLag's per-connection verdict, logged as `[TCP] … -> proxify|pass` in
   `state/home/client.log` (its full debug log).
 - **zombie check**: ExitLag closing relays whose original connection it cannot see; the shim lists
@@ -51,10 +57,12 @@ the shim follows the newest build only (one per release). User-facing setup: `RE
 
 ## Verify a change
 
-1. `shim/build.sh && shim/apply.sh` when the shim changed.
+1. `shim/build.sh && tests/e2e/run.sh` when the shim, the redirector or the rules changed. *Done when*
+   it ends on `ALL-PASSED`. Safe next to a session of the user's; then `shim/apply.sh`.
 2. `scripts/headless.sh start`, which ends on "ready".
 3. `python3 -I redirector/selftest.py`. *Done when* it logs `via exitlag` with `HTTP/1.1 200 OK` and
-   `state/home/client.log` has no `Closing zombie connection`.
+   `state/home/client.log` has no `Closing zombie connection`. Then with `--udp` (Mabinogi enabled in
+   ExitLag). *Done when* it prints `PASS`.
 4. `scripts/headless.sh stop`.
 5. When `nix/module.nix` or the rule generation changed: the VM test (command in
    `nix/vm-test.nix`). *Done when* the build succeeds.
@@ -80,5 +88,5 @@ Behaviour in the real game only the user can confirm; ask them to play and repor
 
 ## Direction
 
-Next: per-process capture (most catalog games proxify all of the process's TCP), UDP games, then
-publication once ExitLag agrees.
+Next: reports of catalog games in play (UDP and `exitlag-run` above all), then publication once ExitLag
+agrees.

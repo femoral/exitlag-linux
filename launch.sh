@@ -106,6 +106,7 @@ PY
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP  # make signals go through the EXIT trap too
 [[ ${cmd[0]} == 'C:\exitlag\ExitLag.exe' ]] && skip_onboarding
+start_slices  # before the redirector loads its rules
 ((redirect)) && start_redirect
 start_url_bridge
 

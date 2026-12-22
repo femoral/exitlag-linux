@@ -39,7 +39,8 @@ Record findings in a new `docs/versions/<version>.md` as you go, structured like
    *Done when* the redirector logs `via exitlag`, the response is `HTTP/1.1 200 OK`, and `client.log`
    has no `Closing zombie connection`. A `pass` means the decision path changed: walk
    `docs/internals.md` "How ExitLag decides" against the new build until the shown app is
-   `Path of Exile 2` and the action is `proxify`.
+   `Path of Exile 2` and the action is `proxify`. Then `selftest.py --udp` (Mabinogi enabled).
+   *Done when* it prints `PASS`; otherwise compare the handler's UDP slots with `docs/internals.md`, "UDP".
 
 6. **Re-map addresses.** `python3 -I scripts/shimctl.py hook` answers `err unknown ExitLag build`
    on a new build. For every row of the previous version's address table, find its anchor in the new
@@ -55,7 +56,7 @@ Record findings in a new `docs/versions/<version>.md` as you go, structured like
    state/catalog.txt` and `python3 -I redirector/gen-games.py state/catalog.txt
    redirector/games-catalog.json`. `catalog` relies on the App record layout; if it lists no apps,
    find a record next to a known game's name (`memscan`, `memdump`) and update the offsets.
-   *Done when* each game's `tcp` covers its proxify rules' ports (updated if they changed), the
+   *Done when* each game's `tcp` and `udp` cover its proxify rules' ports (updated if they changed), the
    regenerated `games-catalog.json` has about as many games as before, and the new version doc lists
    the rules and the catalog counts.
 

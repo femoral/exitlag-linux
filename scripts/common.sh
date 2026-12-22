@@ -49,6 +49,19 @@ tool() {
   fi
 }
 
+# ExitLag and the games run in cgroups of their own (slices of the systemd user manager): the capture
+# leaves the first alone and takes the second (exitlag-run). Both slices must exist before the rules
+# are loaded. Without a user manager: no capture by process and none of UDP.
+SCOPE=()  # command prefix that runs ExitLag in its slice
+start_slices() {
+  if systemctl --user start exitlagclient.slice exitlaggame.slice 2>/dev/null &&
+     systemd-run --user --scope --quiet --collect --slice=exitlagclient.slice -- true 2>/dev/null; then
+    SCOPE=(systemd-run --user --scope --quiet --collect --slice=exitlagclient.slice --)
+  else
+    echo "exitlag-linux: no systemd user manager: only games' TCP is routed, by port" >&2
+  fi
+}
+
 # pids of the bubblewrap processes running this prefix (each sandbox binds $SBX_HOME at $IN_HOME)
 sandbox_pids() { pgrep -f -- "^[^ ]*bwrap .*--bind $SBX_HOME $IN_HOME( |\$)" | tr '\n' ' '; }
 
@@ -166,5 +179,5 @@ sbx_run() {
     args+=(--setenv "${e%%=*}" "${e#*=}")
   done
 
-  bwrap "${args[@]}" "$SBX_BASH" -c "$*"
+  ${SCOPE[@]+"${SCOPE[@]}"} bwrap "${args[@]}" "$SBX_BASH" -c "$*"
 }
