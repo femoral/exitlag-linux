@@ -32,6 +32,9 @@ if ((${#game[@]})); then game=(env "${game[@]}"); fi
 
 PATH=$PATH:/run/current-system/sw/bin:/usr/bin:/bin
 scope=("${clean[@]}" systemd-run --user --scope --quiet --collect --slice=exitlaggame.slice)
+# newer versions expand $VARIABLES in the command, which is the game's business; older ones neither do
+# nor know the option
+if "${scope[@]}" --expand-environment=no -- true 2>/dev/null; then scope+=(--expand-environment=no); fi
 # systemd-run replaces itself with the command, so a failure must show before that
 if "${scope[@]}" -- true 2>/dev/null; then
   exec "${scope[@]}" --unit="exitlaggame-$id-$$" -- ${game[@]+"${game[@]}"} "$@"

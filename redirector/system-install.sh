@@ -66,6 +66,8 @@ id -u "$user" >/dev/null 2>&1 || die "no such user: $user"
 python=$(need python3 python3)
 nft=$(need nft nftables)
 ip=$(need ip "iproute2 (iproute)")
+# before anything installed is touched: an unknown id or a bad games file ends here
+"$python" -I "$here/exitlag-redirect.py" --games "$games" ${games_file:+--games-file "$games_file"} --check
 args=(-I "$LIB/exitlag-redirect.py" --games "$games")
 
 install -d -m 0755 "$LIB"
@@ -78,8 +80,6 @@ if [[ -n $games_file ]]; then
 else
   rm -f "$LIB/extra-games.json"
 fi
-# fails here, not at the first game, on an unknown id or a bad games file
-"$python" "${args[@]}" --check
 
 cat >"$LIB/apply-rules" <<EOF
 #!/bin/sh

@@ -3,7 +3,7 @@
 # shim, with fakelag.exe (under Wine) in ExitLag's place, in a private user + network namespace.
 # Nothing outside it is touched; the only trace is an empty exitlaggame.slice of your user manager.
 #
-#   tests/e2e/run.sh        about a minute; ends on ALL-PASSED
+#   tests/e2e/run.sh        a bit over a minute; ends on ALL-PASSED
 #
 # Needs: unprivileged user namespaces, a systemd user manager, and the shim built (shim/build.sh).
 set -euo pipefail
@@ -28,5 +28,5 @@ uid=$(id -u)
 export WINEPREFIX=$work/pfx WINEDLLOVERRIDES="mscoree,mshtml=" REAL_UID=$uid
 unset DISPLAY WAYLAND_DISPLAY
 # in a scope of the user manager, so that the test may move its "game" into the game slice
-systemd-run --user --scope --quiet --collect -- timeout 170 unshare -Urn python3 -I "$here/inner.py" \
+systemd-run --user --scope --quiet --collect -- timeout 170 unshare -Urn python3 -uI "$here/inner.py" \
   "$nft" "$ip" "$wine" "$ROOT" "$work" "user.slice/user-$uid.slice/user@$uid.service/exitlaggame.slice"

@@ -460,9 +460,9 @@ typedef void (*vt_udp_fn)(void *self, ENDPOINT_ID id, NF_UDP_CONN_INFO *info);
 typedef void (*vt_udp_data_fn)(void *self, ENDPOINT_ID id, const unsigned char *remote, const char *buf, int len,
                                NF_UDP_OPTIONS *options);
 
-#define MAX_UDP 512
+#define MAX_UDP 4096
+static ENDPOINT_ID g_udp_ids[MAX_UDP]; /* g_udp[i]'s id, 0 = free: apart, so that a search stays in the cache */
 static struct udp_ep {
-    ENDPOINT_ID id;
     NF_UDP_CONN_INFO info;
     struct sockaddr_in peer; /* the redirector's socket; sin_port 0 until its first frame */
     DWORD used;              /* GetTickCount of the last datagram */
@@ -487,9 +487,10 @@ static struct {
 static struct udp_ep *udp_find(ENDPOINT_ID id) /* under g_udp_lock */
 {
     for (int i = 0; i < MAX_UDP; i++)
-        if (g_udp[i].id == id) return &g_udp[i];
+        if (g_udp_ids[i] == id) return &g_udp[i];
     return NULL;
 }
+#define UDP_ID(ep) g_udp_ids[(ep) - g_udp]
 
 static void udp_frame_to(const struct sockaddr_in *peer, int type, int flags, ENDPOINT_ID id,
                          const struct sockaddr_in *remote, const char *data, int len)
@@ -504,14 +505,13 @@ static void udp_frame_to(const struct sockaddr_in *peer, int type, int flags, EN
 /* a frame to the redirector that owns endpoint `id`; 0 when there is none (yet) */
 static int udp_frame_ep(int type, int flags, ENDPOINT_ID id, const struct sockaddr_in *remote, const char *data, int len)
 {
-    struct sockaddr_in peer = { 0 };
+    /* called on ExitLag's threads: sent under the lock, since serve() closes the socket under it */
     EnterCriticalSection(&g_udp_lock);
     struct udp_ep *ep = udp_find(id);
-    if (ep) peer = ep->peer;
+    int known = ep && ep->peer.sin_port;
+    if (known) udp_frame_to(&ep->peer, type, flags, id, remote, data, len);
     LeaveCriticalSection(&g_udp_lock);
-    if (!peer.sin_port) return 0;
-    udp_frame_to(&peer, type, flags, id, remote, data, len);
-    return 1;
+    return known;
 }
 
 static void udp_close(void *h, ENDPOINT_ID id) /* event thread */
@@ -519,7 +519,7 @@ static void udp_close(void *h, ENDPOINT_ID id) /* event thread */
     NF_UDP_CONN_INFO info;
     EnterCriticalSection(&g_udp_lock);
     struct udp_ep *ep = udp_find(id);
-    if (ep) { info = ep->info; ep->id = 0; }
+    if (ep) { info = ep->info; UDP_ID(ep) = 0; }
     LeaveCriticalSection(&g_udp_lock);
     if (ep) ((vt_udp_fn)VTBL(h)[VT_udpClosed])(h, id, &info);
 }
@@ -529,23 +529,37 @@ static void udp_create(void *h, ENDPOINT_ID id, const NF_UDP_CONN_INFO *info) /*
     ENDPOINT_ID evict = 0;
     EnterCriticalSection(&g_udp_lock);
     struct udp_ep *ep = udp_find(0);
-    if (!ep) { /* full (a redirector that died never closed its endpoints): the longest unused goes */
+    if (!ep) { /* full (e.g. after restarts of the redirector, sockets that were closed meanwhile): the longest unused goes */
         DWORD now = GetTickCount();
         ep = &g_udp[0];
         for (int i = 1; i < MAX_UDP; i++)
             if (now - g_udp[i].used > now - ep->used) ep = &g_udp[i];
-        evict = ep->id;
+        evict = UDP_ID(ep);
     }
     LeaveCriticalSection(&g_udp_lock);
     if (evict) udp_close(h, evict); /* only this thread adds endpoints, so the slot stays free */
     EnterCriticalSection(&g_udp_lock);
     memset(ep, 0, sizeof *ep);
-    ep->id = id;
+    UDP_ID(ep) = id;
     ep->info = *info;
     ep->used = GetTickCount();
     LeaveCriticalSection(&g_udp_lock);
     NF_UDP_CONN_INFO copy = *info;
     ((vt_udp_fn)VTBL(h)[VT_udpCreated])(h, id, &copy);
+}
+
+/* the endpoint announced for this local address, or 0; *pid is its process */
+static ENDPOINT_ID udp_at(const NF_UDP_CONN_INFO *info, DWORD *pid)
+{
+    ENDPOINT_ID id = 0;
+    EnterCriticalSection(&g_udp_lock);
+    for (int i = 0; i < MAX_UDP && !id; i++)
+        if (g_udp_ids[i] && !memcmp(g_udp[i].info.localAddress, info->localAddress, sizeof info->localAddress)) {
+            id = g_udp_ids[i];
+            *pid = g_udp[i].info.processId;
+        }
+    LeaveCriticalSection(&g_udp_lock);
+    return id;
 }
 
 /* One datagram of the game through ExitLag's handler. Returns UF_PASS (then *to and *offload are set)
@@ -594,7 +608,7 @@ static void udp_read(void *h)
         if (!ep) { udp_frame_to(&from, UF_UNKNOWN, 0, f->id, &remote, data, len); continue; }
         if (udp_send(h, f->id, &remote, data, len, &to, &offload) == UF_PASS) {
             /* rules that changed during the call void its offload; sent under the lock, so that a
-               later REFILTER also arrives later (only this thread changes ep->id: it is still ours) */
+               later REFILTER also arrives later (only this thread frees endpoints: ep is still ours) */
             EnterCriticalSection(&g_udp_lock);
             if (ep->refilters != refilters) offload = 0;
             udp_frame_to(&from, UF_PASS, offload ? F_OFFLOAD : 0, f->id, &to, data, len);
@@ -612,8 +626,9 @@ static void udp_read(void *h)
  *          proxy if it wants the connection, unchanged if it passes. The process path is what
  *          nf_getProcessNameFromKernel(pid) returns from then on.
  *   tcp_connected <id>   /   tcp_closed <id>    -> "ok"
- *   udp_created <id> <pid> <lip> <lport> <process path...>   /   udp_closed <id>    -> "ok"
- *          the datagrams go over the datagram channel ("UDP endpoints" above)
+ *   udp_created <id> <pid> <lip> <lport> <process path...>  -> "ok <id>": the endpoint's id, another than
+ *          asked for when the process already has one at that address (after a restart of the caller)
+ *   udp_closed <id>  -> "ok"      (the datagrams go over the datagram channel, "UDP endpoints" above)
  * ids are chosen by the caller (nonzero, unique while open). ExitLag then expects the proxied
  * connection to come from local port <lport>, and drops it as a zombie if <lip>:<lport> -> <rip>:<rport>
  * vanishes from the system TCP table.
@@ -1028,15 +1043,21 @@ static void handle_line(void *h, char *line, char *reply, size_t rn)
         }
         if (g_udp_sock == INVALID_SOCKET) { snprintf(reply, rn, "err no datagram channel"); return; }
         if (!parse_v4(lip, lport, info.localAddress)) { snprintf(reply, rn, "err address"); return; }
-        EnterCriticalSection(&g_udp_lock);
-        int known = udp_find(id) != NULL;
-        LeaveCriticalSection(&g_udp_lock);
-        if (known) { snprintf(reply, rn, "err id in use"); return; }
         info.processId = pid;
+        /* The redirector restarted, or repeats a request: keep the endpoint. ExitLag's relays are bound
+           to it for as long as they live, and a new one on the same port would get no replies. */
+        DWORD had_pid = 0;
+        ENDPOINT_ID had = udp_at(&info, &had_pid);
+        if (had && had_pid == pid) {
+            shimlog("udp_created #%llu: %s:%u is endpoint #%llu already", id, lip, lport, had);
+            snprintf(reply, rn, "ok %llu", had);
+            return;
+        }
+        if (had) udp_close(h, had); /* the port went to another game */
         if (line[off + off2]) proc_set(pid, line + off + off2);
         udp_create(h, id, &info);
         shimlog("udpCreated #%llu pid=%lu %s:%u", id, pid, lip, lport);
-        snprintf(reply, rn, "ok");
+        snprintf(reply, rn, "ok %llu", id);
     } else if (!strcmp(cmd, "udp_closed")) {
         udp_close(h, id);
         shimlog("udpClosed #%llu", id);
@@ -1170,10 +1191,10 @@ static void serve(void *h)
     }
     for (int i = 0; i < MAX_CLIENTS; i++)
         if (g_cl[i].s != INVALID_SOCKET) closesocket(g_cl[i].s);
+    EnterCriticalSection(&g_udp_lock); /* the handler is going away: a later nf_init starts afresh */
     g_udp_sock = INVALID_SOCKET;
     if (us != INVALID_SOCKET) closesocket(us);
-    EnterCriticalSection(&g_udp_lock); /* the handler is going away: a later nf_init starts afresh */
-    memset(g_udp, 0, sizeof g_udp);
+    memset(g_udp_ids, 0, sizeof g_udp_ids);
     LeaveCriticalSection(&g_udp_lock);
 }
 

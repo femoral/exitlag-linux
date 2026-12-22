@@ -114,7 +114,8 @@ async def main_udp():
     Args.games = [dataclasses.replace(Args.games[0], udp=((port, port),))]
     r = er.Redirector(Args)
     relay = er.UdpRelay(r, None)
-    replies = []
+    replies, direct = [], []
+    relay.send_direct = lambda flow, server, data: direct.append(server)
     relay.deliver = lambda flow, server, data: replies.append((time.monotonic(), server, data))
     own = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)  # the game's socket: only its address is used
     own.bind((lan_address(), 0))
@@ -131,7 +132,7 @@ async def main_udp():
                 answered += 1
                 times.append(when - t0)
     flow = relay.flows[own.getsockname()]
-    relayed = flow.state == flow.SHIM and not flow.sock  # that socket only exists once something went direct
+    relayed = flow.state == flow.SHIM and not direct
     relay.close(flow)
     await asyncio.sleep(0.3)  # let udp_closed out
     print(f"{host}:{port}/udp: {answered} of 8 datagrams answered" +

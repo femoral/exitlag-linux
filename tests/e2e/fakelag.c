@@ -6,7 +6,12 @@
  *   … payload "late"          the same, 2.5 s later
  *   UDP to other ports        pass: nf_udpPostSend, then nf_udpAddRemoteAddrRule
  *   UDP payload "reset"       (pass) then nf_udpEnableFiltering, as on a change of ExitLag's rules
- *   TCP                       pass, always
+ *   TCP to port 50001         "proxify": redirected to a local proxy here, which only serves a connection
+ *                             from the announced local port and answers "relay:<data>"
+ *   TCP to other ports        pass
+ * Relays are kept as ExitLag keeps them: one per local port and server, answering to the endpoint that
+ * opened it for as long as it lives, whichever endpoint sends. udpClosed only detaches it, and a
+ * detached relay drops its replies.
  * Prints one line per event.
  */
 #include <winsock2.h>
@@ -33,31 +38,81 @@ static void who(DWORD pid, char *out, int n)
     WideCharToMultiByte(CP_UTF8, 0, w, -1, out, n, NULL, NULL);
 }
 
+#define PROXY_PORT 47820
+static volatile LONG tcp_port; /* local port of the last proxified connection */
+
+static DWORD WINAPI tcp_proxy(LPVOID arg)
+{
+    SOCKET ls = socket(AF_INET, SOCK_STREAM, 0);
+    struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(PROXY_PORT) }, from;
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (bind(ls, (struct sockaddr *)&a, sizeof a) || listen(ls, 5)) printf("tcp proxy: error %d\n", WSAGetLastError());
+    for (;;) {
+        int n = sizeof from;
+        char buf[200] = "relay:";
+        SOCKET c = accept(ls, (struct sockaddr *)&from, &n);
+        if (c == INVALID_SOCKET) return 0;
+        if (ntohs(from.sin_port) == tcp_port && (n = recv(c, buf + 6, 100, 0)) > 0) send(c, buf, 6 + n, 0);
+        closesocket(c);
+    }
+}
+
 static void tcp_connect(void *self, ID id, unsigned char *info)
 {
     char name[MAX_PATH];
     who(*(DWORD *)(info + 4), name, sizeof name);
-    printf("tcpConnectRequest %llu [%s]\n", id, name);
+    struct sockaddr_in *local = (void *)(info + 11), *remote = (void *)(info + 39);
+    int relay = remote->sin_port == htons(50001);
+    printf("tcpConnectRequest %llu [%s] -> %s\n", id, name, relay ? "proxify" : "pass");
+    if (relay) {
+        tcp_port = ntohs(local->sin_port);
+        remote->sin_port = htons(PROXY_PORT);
+        remote->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    }
 }
+
+/* udpCreated etc. come on one thread, replies on others: they only read a relay's fields */
+static struct { ID id; unsigned short port; } endpoints[1000];
+static struct relay { ID id; unsigned short lport; unsigned char remote[28]; volatile int detached; } relays[1000];
+static int nendpoints, nrelays;
 
 static void udp_created(void *self, ID id, const unsigned char *info) /* packed: pid u32, family u16, local[28] */
 {
     char name[MAX_PATH];
     who(*(const DWORD *)info, name, sizeof name);
-    printf("udpCreated %llu [%s] family %u port %u\n", id, name, *(const unsigned short *)(info + 4),
-           ntohs(*(const unsigned short *)(info + 8)));
+    unsigned short port = ntohs(*(const unsigned short *)(info + 8));
+    if (nendpoints < 1000) { endpoints[nendpoints].id = id; endpoints[nendpoints++].port = port; }
+    printf("udpCreated %llu [%s] family %u port %u\n", id, name, *(const unsigned short *)(info + 4), port);
 }
 
-static void udp_closed(void *self, ID id, const unsigned char *info) { printf("udpClosed %llu\n", id); }
+static void udp_closed(void *self, ID id, const unsigned char *info)
+{
+    for (int i = 0; i < nrelays; i++) if (relays[i].id == id) relays[i].detached = 1;
+    printf("udpClosed %llu\n", id);
+}
 
-struct reply { ID id; unsigned char remote[28], opts[9]; int len; char data[2048]; };
-static DWORD WINAPI relay(LPVOID arg)
+struct reply { struct relay *relay; unsigned char opts[9]; int len; char data[2048]; };
+static DWORD WINAPI answer(LPVOID arg)
 {
     struct reply *r = arg;
     if (strstr(r->data, ":late")) Sleep(2500);
-    post_receive(r->id, r->remote, r->data, r->len, r->opts);
+    if (r->relay->detached) printf("reply of a detached relay dropped\n");
+    else post_receive(r->relay->id, r->relay->remote, r->data, r->len, r->opts);
     free(r);
     return 0;
+}
+
+static struct relay *relay_for(ID id, const unsigned char *remote)
+{
+    unsigned short lport = 0;
+    for (int i = 0; i < nendpoints; i++) if (endpoints[i].id == id) lport = endpoints[i].port;
+    for (int i = 0; i < nrelays; i++)
+        if (relays[i].lport == lport && !memcmp(relays[i].remote, remote, 28)) return &relays[i];
+    if (nrelays == 1000) return NULL;
+    relays[nrelays].id = id;
+    relays[nrelays].lport = lport;
+    memcpy(relays[nrelays].remote, remote, 28);
+    return &relays[nrelays++];
 }
 
 static void udp_send(void *self, ID id, const unsigned char *remote, const char *buf, int len, const unsigned char *opts)
@@ -65,11 +120,11 @@ static void udp_send(void *self, ID id, const unsigned char *remote, const char 
     unsigned port = ntohs(*(const unsigned short *)(remote + 2));
     if (port / 1000 == 27) {
         struct reply *r = calloc(1, sizeof *r);
-        r->id = id;
-        memcpy(r->remote, remote, 28);
+        r->relay = relay_for(id, remote);
+        if (!r->relay) return;
         memcpy(r->opts, opts, 9 + *(const long *)(opts + 4)); /* ExitLag copies it: must be readable */
         r->len = snprintf(r->data, sizeof r->data, "relay:%.*s", len, buf);
-        CloseHandle(CreateThread(NULL, 0, relay, r, 0, NULL));
+        CloseHandle(CreateThread(NULL, 0, answer, r, 0, NULL));
         printf("udpSend %llu %u -> proxify\n", id, port);
         return;
     }
@@ -104,9 +159,12 @@ int main(void)
     vtable[9] = (void *)udp_created;
     vtable[11] = (void *)udp_closed;
     vtable[13] = (void *)udp_send;
+    WSADATA wsa;
+    WSAStartup(MAKEWORD(2, 2), &wsa);
+    CloseHandle(CreateThread(NULL, 0, tcp_proxy, NULL, 0, NULL));
     static void *handler[1] = { vtable };
     init("nfextlag", handler);
     printf("fakelag ready\n");
-    Sleep(120000);
+    Sleep(150000);
     return 0;
 }

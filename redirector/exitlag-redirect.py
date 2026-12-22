@@ -19,9 +19,11 @@ ExitLag also checks that the original connection still exists in the system TCP 
 because the game's own socket keeps (game address -> original destination) under NAT.
 
 UDP is diverted here with TPROXY, which keeps each datagram's destination (class UdpRelay). ExitLag
-sees every datagram, through the shim's datagram channel, until it passes one: the rest between
-that socket and that server then goes direct, without the detour. Replies are sent to the game
-as packets from the server's address (raw socket: needs CAP_NET_RAW).
+sees it through the shim's datagram channel. If it takes the datagram, its relay's replies are sent
+to the game as packets from the server's address. If it passes it, or is not running, the datagram
+goes out as the game sent it, from the game's own address and port; the server's answer then
+reaches the game without us, and the rules leave that conversation alone from then on. Both need a
+raw socket (CAP_NET_RAW).
 
 Games: games-catalog.json (generated from ExitLag's catalog by gen-games.py) and games.json (checked
 by hand, wins) next to this file, plus --games-file; --list searches them. Must not be subject to the
@@ -29,7 +31,9 @@ capture itself: the rules match only the game user's sockets, and this runs as a
 under redirect.sh, a dynamic user as a system unit).
 """
 import argparse
+import array
 import asyncio
+import errno
 import ipaddress
 import itertools
 import json
@@ -37,6 +41,7 @@ import logging
 import os
 import pathlib
 import pwd
+import random
 import re
 import socket
 import struct
@@ -145,7 +150,7 @@ def user_slice(uid, name):
     return f"user.slice/user-{uid}.slice/user@{uid}.service/{name}"
 
 
-def nft_ruleset(games, user, listen_port, udp_port, tcp_ports_only=False):
+def nft_ruleset(games, user, listen_port, udp_port, tcp_ports_only=False, skip_oif=()):
     """nftables script that (re)creates the capture table for `user`'s sockets.
 
     A cgroup match is resolved to the cgroup when the rules are loaded, and fails if it does not
@@ -157,13 +162,17 @@ def nft_ruleset(games, user, listen_port, udp_port, tcp_ports_only=False):
         if (CGROUPS / path).is_dir():
             in_slice[name] = f'socket cgroupv2 level {path.count("/") + 1} "{path}"'
     tcp, udp = [], []
+    for name in skip_oif:  # see rules.sh
+        tcp.append(f'oifname "{name}" accept')
+        udp.append(f'oifname "{name}" accept')
     if CLIENT_SLICE in in_slice:  # ExitLag's own connections to its relays use any port
         tcp.append(f"{in_slice[CLIENT_SLICE]} accept")
         udp.append(f"{in_slice[CLIENT_SLICE]} accept")
     udp.append("fib daddr type != unicast accept  # local, broadcast, multicast")
-    # a peer that contacted the game first (hosting, peer to peer) must get its answers from the port it
-    # sent to, so those go out as they are
-    udp.append("ct direction reply accept")
+    # conversations with an answer that came past us: servers ExitLag passed, those already going when
+    # the rules were loaded (diverting them now would change the address the server knows), and peers
+    # that contacted the game first
+    udp.append("ct state established accept")
     to_tcp, to_udp = f"counter redirect to :{listen_port}", f"counter meta mark set {UDP_MARK:#x}"
     if GAME_SLICE in in_slice:
         match = f"{in_slice[GAME_SLICE]} meta skuid {uid} ip daddr != {{ 127.0.0.0/8, {PRIVATE_NETS} }}"
@@ -192,8 +201,8 @@ def nft_ruleset(games, user, listen_port, udp_port, tcp_ports_only=False):
     if tcp_ports_only:
         return head + chain("output", "nat hook output priority dstnat", tcp) + "}\n"
     return (head + chain("output", "nat hook output priority dstnat", tcp)
-            # UdpRelay's replies must not open connections of their own: after a pause that let the game's
-            # expire, the game's next datagram would count as the answer to one ("ct direction" below)
+            # the relay's replies to the game stay out of connection tracking: to it, what ExitLag relays has
+            # no answer, so it is never "established" and all of it keeps coming here
             + chain("udp_replies", "filter hook output priority raw",
                     ['oifname "lo" meta l4proto udp fib saddr type != local notrack'])
             # the mark reroutes the datagram to lo (rules.sh), where TPROXY hands it to UdpRelay
@@ -203,9 +212,9 @@ def nft_ruleset(games, user, listen_port, udp_port, tcp_ports_only=False):
             + "}\n")
 
 
-def socket_cgroup(proto, local, remote):
-    """cgroup id (= inode of its directory) of the user's socket local -> remote, or None (sock_diag;
-    needs no privileges)."""
+def socket_info(proto, local, remote):
+    """(cookie, cgroup id) of the user's socket local -> remote, or None (sock_diag; needs no
+    privileges). The cookie is unique per socket; the cgroup id is the inode of its directory."""
     def diag(a, b):
         ident = struct.pack("!HH4s12x4s12x", a[1], b[1], socket.inet_aton(a[0]), socket.inet_aton(b[0]))
         req = struct.pack("=BBBxI", socket.AF_INET, proto, 0, 0xffffffff) + ident + struct.pack("=III", 0, 2**32 - 1, 2**32 - 1)
@@ -217,15 +226,16 @@ def socket_cgroup(proto, local, remote):
             return None
         if struct.unpack_from("!H", msg, 16 + 4)[0] != local[1]:
             return None  # somebody else's
+        cookie, cgroup = struct.unpack_from("=Q", msg, 16 + 4 + 40)[0], None
         off, end = 88, struct.unpack_from("=I", msg)[0]
         while off + 4 <= end:
             size, kind = struct.unpack_from("=HH", msg, off)
             if size < 4:
                 break
             if kind == 21 and size >= 12:  # INET_DIAG_CGROUP_ID
-                return struct.unpack_from("=Q", msg, off + 4)[0]
+                cgroup = struct.unpack_from("=Q", msg, off + 4)[0]
             off += (size + 3) & ~3
-        return None
+        return cookie, cgroup
 
     try:  # for UDP the kernel looks the two ends up swapped ("for historical reasons")
         return diag(local, remote) if proto == socket.IPPROTO_TCP else diag(remote, local) or diag(local, remote)
@@ -253,12 +263,9 @@ class Launched:
                     except OSError:
                         pass  # gone meanwhile
 
-    def find(self, proto, local, remote):
+    def find(self, cgroup):
         """-> (game id or None if exitlag-run did not start it, Game or None if the id is unknown)"""
-        if not self.root or not self.root.is_dir():
-            return None, None
-        cgroup = socket_cgroup(proto, local, remote)
-        if cgroup is None:
+        if cgroup is None or not self.root or not self.root.is_dir():
             return None, None
         if cgroup not in self.ids:
             self.scan()
@@ -340,9 +347,10 @@ class Redirector:
         self.launched = Launched(getattr(args, "user", None), getattr(args, "catalog", {}))
         self.ids = itertools.count(int(time.time() * 1000) % 10**9 * 1000 + 1)
 
-    def find_game(self, proto, local, remote):
-        """The Game a captured connection belongs to, or None (then it goes direct)."""
-        gid, game = self.launched.find(proto, local, remote)
+    def find_game(self, proto, remote, info):
+        """The Game a captured connection to `remote` belongs to, or None (then it goes direct); `info` is
+        its socket_info()."""
+        gid, game = self.launched.find(info and info[1])
         if gid is not None:
             return game
         name = "tcp" if proto == socket.IPPROTO_TCP else "udp"
@@ -366,7 +374,8 @@ class Redirector:
         cid = next(self.ids)
         announced = False
         dest = (oip, oport)
-        game = self.find_game(socket.IPPROTO_TCP, (gip, gport), (oip, oport))
+        game = self.find_game(socket.IPPROTO_TCP, (oip, oport),
+                              socket_info(socket.IPPROTO_TCP, (gip, gport), (oip, oport)))
         reply = None
         if game:
             reply = await self.shim.request(
@@ -425,41 +434,59 @@ def frame(kind, flags, addr, ident, data=b""):
     return FRAME.pack(kind, flags, socket.htons(addr[1]), socket.inet_aton(addr[0]), ident) + data
 
 
-def udp_socket():
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    s.setblocking(False)
-    return s
+IP_PKTINFO = 8
+FRAGMENT = 1200  # bytes per fragment when a datagram exceeds the interface's MTU
 
 
-def udp_packet(src, dst, data):
-    """IPv4 packet src -> dst for a raw socket. The kernel fills in the IP length, id and checksum; a
-    UDP checksum of 0 means none, and the packet never leaves this machine."""
-    return (struct.pack("!BBHHHBBH4s4s", 0x45, 0, 0, 0, 0, 64, socket.IPPROTO_UDP, 0,
-                        socket.inet_aton(src[0]), socket.inet_aton(dst[0]))
-            + struct.pack("!HHHH", src[1], dst[1], 8 + len(data), 0) + data)
+def udp_packets(src, dst, data, checksum=True, fragment=False):
+    """IPv4 packet(s) src -> dst for a raw socket. The kernel fills in length and header checksum, and
+    the id where it is 0. Without `checksum`, the UDP checksum is 0 = none (on lo it is not needed)."""
+    saddr, daddr = socket.inet_aton(src[0]), socket.inet_aton(dst[0])
+    size = 8 + len(data)
+    payload = struct.pack("!HHHH", src[1], dst[1], size, 0) + data
+    if checksum:
+        words = array.array("H", saddr + daddr + struct.pack("!HH", socket.IPPROTO_UDP, size) + payload + bytes(size % 2))
+        total = sum(words)
+        while total >> 16:
+            total = (total & 0xffff) + (total >> 16)
+        payload = payload[:6] + struct.pack("=H", ~total & 0xffff or 0xffff) + payload[8:]
+
+    def header(ident, frag):
+        return struct.pack("!BBHHHBBH4s4s", 0x45, 0, 0, ident, frag, 64, socket.IPPROTO_UDP, 0, saddr, daddr)
+
+    if not fragment:
+        return [header(0, 0) + payload]
+    ident = random.randrange(1, 65536)
+    return [header(ident, off // 8 | (0x2000 if off + FRAGMENT < len(payload) else 0)) + payload[off:off + FRAGMENT]
+            for off in range(0, len(payload), FRAGMENT)]
 
 
 class UdpFlow:
     """One UDP socket of a game (its address:port), which may talk to many servers."""
     ANNOUNCING, SHIM, DIRECT = range(3)
 
-    def __init__(self, game_addr, game):
+    def __init__(self, game_addr, game, server, cookie):
         self.addr = game_addr
         self.game = game
+        self.server = server  # the one it sent to last
+        self.cookie = cookie  # of the socket, or None if it could not be found
         self.id = 0  # endpoint id at the shim, while announced
         self.state = self.DIRECT
         self.retry = 0.0  # DIRECT: when to try the shim again
         self.pending = []  # (server, data) while ANNOUNCING
         self.offloaded = set()  # servers ExitLag passed for good
         self.logged = set()  # servers whose verdict is known
-        self.sock = None  # towards the servers, for what ExitLag passes
-        self.used = time.monotonic()
+        self.used = self.checked = time.monotonic()
+        self.gone = 0  # checks in a row that did not find the socket
 
 
 class UdpRelay:
-    IDLE = 180  # seconds without a datagram until a flow is forgotten
+    """A flow lives as long as the game's socket, like the driver's endpoints: ExitLag keeps relays per
+    local port and server, and one whose endpoint was closed early does not work again."""
+    CHECK = 10  # seconds between checks whether a quiet flow's socket still exists
+    RESUME = 1  # seconds of silence after which the port may be another socket's
     RETRY = 5  # seconds between attempts to reach the shim
-    MAX_FLOWS = 400
+    MAX_FLOWS = 3000
     MAX_PENDING = 64
     MAX_SERVERS = 4096  # per flow (a server browser asks thousands)
     BATCH = 64  # datagrams per wakeup of a socket, so that others get their turn
@@ -470,22 +497,22 @@ class UdpRelay:
         self.flows = {}  # game (ip, port) -> UdpFlow
         self.by_id = {}
         self.tasks = set()
-        self.to_shim = udp_socket()
+        self.to_shim = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.to_shim.setblocking(False)
         self.to_shim.connect(redirector.args.shim)
-        self.listener = self.to_game = None
+        self.to_shim.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 << 20)
+        self.listener = self.raw = None
         if listen:
-            # raw, so that no port is taken: a socket bound to the server's address would collide with
-            # local ones on the same port, and need privileges below 1024
-            self.to_game = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_RAW)
-            self.to_game.setblocking(False)
-            self.to_game.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4 << 20)
-            self.listener = udp_socket()
+            self.raw = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_RAW)
+            self.raw.setblocking(False)
+            self.raw.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4 << 20)
+            self.listener = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self.listener.setblocking(False)
             self.listener.setsockopt(socket.SOL_IP, IP_TRANSPARENT, 1)
-            self.listener.bind(listen)
             self.listener.setsockopt(socket.SOL_IP, IP_RECVORIGDSTADDR, 1)
             self.listener.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 << 20)
+            self.listener.bind(listen)
             self.loop.add_reader(self.listener, self.on_game)
-        self.to_shim.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 << 20)
         self.loop.add_reader(self.to_shim, self.on_shim)
         self.spawn(self.expire())
 
@@ -512,13 +539,16 @@ class UdpRelay:
                         self.datagram(src, dst, data)
 
     def datagram(self, src, dst, data):
-        flow = self.flows.get(src)
         now = time.monotonic()
+        flow = self.flows.get(src)
+        if flow and now - flow.used > self.RESUME:
+            flow = self.same_game(flow, dst)
         if not flow:
             if len(self.flows) >= self.MAX_FLOWS:
                 self.close(min(self.flows.values(), key=lambda f: f.used))
-            flow = self.flows[src] = UdpFlow(src, self.r.find_game(socket.IPPROTO_UDP, src, dst))
-        flow.used = now
+            info = socket_info(socket.IPPROTO_UDP, src, dst)
+            flow = self.flows[src] = UdpFlow(src, self.r.find_game(socket.IPPROTO_UDP, dst, info), dst, info and info[0])
+        flow.used, flow.server = now, dst
         if flow.state == flow.DIRECT and flow.game and now >= flow.retry:
             flow.state = flow.ANNOUNCING
             self.spawn(self.announce(flow))
@@ -531,24 +561,35 @@ class UdpRelay:
         else:
             self.send_shim(flow, dst, data)
 
+    def same_game(self, flow, dst):
+        """The flow, or None after closing it because its port now belongs to another game's socket. A new
+        socket of the same game keeps the endpoint: ExitLag's relays go on working for it."""
+        info = socket_info(socket.IPPROTO_UDP, flow.addr, dst)
+        if info and info[0] != flow.cookie:
+            if self.r.find_game(socket.IPPROTO_UDP, dst, info) != flow.game:
+                self.close(flow)
+                return None
+            flow.cookie = info[0]
+        return flow
+
     async def announce(self, flow):
-        ident = next(self.r.ids)
-        self.by_id[ident] = flow
-        flow.id = ident
+        flow.id = asked = next(self.r.ids)
         reply = await self.r.shim.request(
-            f"udp_created {ident} {flow.game.pid} {flow.addr[0]} {flow.addr[1]} {flow.game.exe}")
-        if flow.id != ident:  # closed meanwhile
-            self.by_id.pop(ident, None)
-            if reply == "ok":
+            f"udp_created {asked} {flow.game.pid} {flow.addr[0]} {flow.addr[1]} {flow.game.exe}")
+        # the shim may know this socket already (from before a restart of ours) and tell that endpoint's id
+        ident = int(reply.split()[1]) if reply and reply.startswith("ok ") else 0
+        if flow.id != asked:  # closed meanwhile
+            if ident:
                 await self.r.shim.request(f"udp_closed {ident}")
             return
-        if reply in ("ok", "err id in use"):  # the latter: asked twice, as the first answer took too long
+        flow.id = ident
+        if ident:
+            self.by_id[ident] = flow
             flow.state = flow.SHIM
         else:
             if reply:  # an older shim: it answers, but has no UDP
                 log.warning("shim: %s (UDP goes direct; is the shim up to date? shim/apply.sh, then restart ExitLag)", reply)
-            self.by_id.pop(ident, None)
-            flow.id, flow.state = 0, flow.DIRECT
+            flow.state = flow.DIRECT
             flow.retry = time.monotonic() + (60 if reply else self.RETRY)
         pending, flow.pending = flow.pending, []
         for dst, data in pending:
@@ -622,33 +663,27 @@ class UdpRelay:
             flow.logged.add(dst)
             log.info("udp %s %s:%d -> %s:%d via %s", flow.game.id if flow.game else "-", *flow.addr, *dst, via)
 
-    # ---- the servers, for what ExitLag passes ----
+    # ---- out: raw packets, so no port is taken here (a socket bound to these addresses would collide
+    # ---- with the game's own, or with others on the same port number)
 
     def send_direct(self, flow, dst, data):
-        if not flow.sock:
-            flow.sock = udp_socket()
-            flow.sock.bind(("0.0.0.0", 0))
-            self.loop.add_reader(flow.sock, self.on_direct, flow, flow.sock)
+        """To the server, as if the game's datagram had never been diverted."""
+        source = [(socket.SOL_IP, IP_PKTINFO, struct.pack("=I4s4s", 0, socket.inet_aton(flow.addr[0]), bytes(4)))]
         try:
-            flow.sock.sendto(data, dst)
+            try:
+                self.raw.sendmsg(udp_packets(flow.addr, dst, data), source, 0, (dst[0], 0))
+            except OSError as e:
+                if e.errno != errno.EMSGSIZE:
+                    raise
+                for packet in udp_packets(flow.addr, dst, data, fragment=True):
+                    self.raw.sendmsg([packet], source, 0, (dst[0], 0))
         except OSError as e:
             log.debug("udp to %s:%d: %s", *dst, e)
 
-    def on_direct(self, flow, sock):
-        for _ in range(self.BATCH):
-            try:
-                data, src = sock.recvfrom(65535)
-            except OSError:  # nothing (more) to read, or an ICMP error for an earlier datagram
-                return
-            flow.used = time.monotonic()
-            self.deliver(flow, src, data)
-
-    # ---- to the game ----
-
     def deliver(self, flow, server, data):
-        """Send the game `data` as coming from `server`."""
+        """To the game, as coming from `server`."""
         try:
-            self.to_game.sendto(udp_packet(server, flow.addr, data), (flow.addr[0], 0))
+            self.raw.sendto(udp_packets(server, flow.addr, data, checksum=False)[0], (flow.addr[0], 0))
         except OSError as e:
             log.debug("udp reply from %s:%d: %s", *server, e)
 
@@ -656,9 +691,6 @@ class UdpRelay:
 
     def close(self, flow):
         self.flows.pop(flow.addr, None)
-        if flow.sock:
-            self.loop.remove_reader(flow.sock)
-            flow.sock.close()
         if flow.state == flow.SHIM:
             self.spawn(self.r.shim.request(f"udp_closed {flow.id}"))
         self.by_id.pop(flow.id, None)
@@ -666,10 +698,17 @@ class UdpRelay:
 
     async def expire(self):
         while True:
-            await asyncio.sleep(self.IDLE / 6)
-            limit = time.monotonic() - self.IDLE
-            for flow in [f for f in self.flows.values() if f.used < limit]:
-                self.close(flow)
+            await asyncio.sleep(1)
+            for n, flow in enumerate(list(self.flows.values())):
+                now = time.monotonic()
+                if now - max(flow.used, flow.checked) < self.CHECK or flow.state == flow.ANNOUNCING:
+                    continue
+                flow.checked = now
+                flow.gone = 0 if socket_info(socket.IPPROTO_UDP, flow.addr, flow.server) else flow.gone + 1
+                if flow.gone >= 2 and self.flows.get(flow.addr) is flow:
+                    self.close(flow)
+                if n % 50 == 49:
+                    await asyncio.sleep(0)
 
 
 def hostport(s):
@@ -689,6 +728,8 @@ async def main():
     ap.add_argument("--shim", type=hostport, default=("127.0.0.1", 47800), help="nfapi shim control port (default 127.0.0.1:47800)")
     ap.add_argument("--print-nft", metavar="USER", help="print the nftables ruleset capturing USER's game traffic, then exit")
     ap.add_argument("--tcp-ports-only", action="store_true", help="with --print-nft: only the TCP capture by port")
+    ap.add_argument("--skip-oif", action="append", default=[], metavar="INTERFACE",
+                    help="with --print-nft: leave traffic going out there alone (repeatable)")
     ap.add_argument("--check", action="store_true", help="check the games' definitions, then exit")
     ap.add_argument("--list", nargs="?", const="", metavar="TEXT",
                     help="list the known games (whose id or name contains TEXT), then exit")
@@ -708,7 +749,7 @@ async def main():
         return
     if args.print_nft:
         sys.stdout.write(nft_ruleset(args.games, args.print_nft, args.listen[1], args.udp_listen[1],
-                                     args.tcp_ports_only))
+                                     args.tcp_ports_only, args.skip_oif))
         return
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")

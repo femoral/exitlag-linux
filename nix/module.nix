@@ -42,7 +42,7 @@ let
   rules =
     action: rest:
     pkgs.writeShellScript "exitlag-redirect-${action}" ''
-      PATH=${lib.makeBinPath [ pkgs.gnugrep ]}
+      PATH=${lib.makeBinPath [ pkgs.gnugrep pkgs.gnused pkgs.coreutils ]}
       exec ${pkgs.runtimeShell} ${redirector}/rules.sh ${action} \
         ${lib.getExe pkgs.nftables} ${lib.getExe' pkgs.iproute2 "ip"} ${rest}
     '';

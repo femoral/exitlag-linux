@@ -54,10 +54,15 @@ tool() {
 # are loaded. Without a user manager: no capture by process and none of UDP.
 SCOPE=()  # command prefix that runs ExitLag in its slice
 start_slices() {
+  local run=(systemd-run --user --scope --quiet --collect --slice=exitlagclient.slice)
+  # newer versions expand $VARIABLES in the command, unless told not to; older ones lack the option
+  if "${run[@]}" --expand-environment=no -- true 2>/dev/null; then run+=(--expand-environment=no); fi
   if systemctl --user start exitlagclient.slice exitlaggame.slice 2>/dev/null &&
-     systemd-run --user --scope --quiet --collect --slice=exitlagclient.slice -- true 2>/dev/null; then
-    SCOPE=(systemd-run --user --scope --quiet --collect --slice=exitlagclient.slice --)
+     "${run[@]}" -- true 2>/dev/null; then
+    SCOPE=("${run[@]}" --)
   else
+    # the rules take an existing slice for "ExitLag runs in it"
+    systemctl --user stop exitlagclient.slice exitlaggame.slice 2>/dev/null || true
     echo "exitlag-linux: no systemd user manager: only games' TCP is routed, by port" >&2
   fi
 }

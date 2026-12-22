@@ -90,6 +90,15 @@ out=$(udp_as alice 40000 exitlag-run dota-2 --)
 [[ $out == "server:hi 203.0.113.1 40000" ]] || fail "UDP under exitlag-run broke: $out"
 (($(seen 'udp dota-2 .*:40000 via direct') == 1)) || fail "UDP under exitlag-run was not captured"
 ok "a game started with exitlag-run is captured on any port, alice's other programs are not"
+# shellcheck disable=SC2016  # literal on purpose
+[[ $(udp_as alice 40000 exitlag-run dota-2 -- printf '%s|' 'a$HOME' '${X}y' '$$') == 'a$HOME|${X}y|$$|python3|'* ]] ||
+  fail "exitlag-run changed the game's arguments"
+ok "exitlag-run leaves the game's arguments alone"
+# ExitLag itself uses any port towards its relays: its slice is never captured, by port either
+[[ $(udp_as alice 27015 systemd-run --user --scope -q --slice=exitlagclient.slice --) == "server:hi 203.0.113.1 27015" ]] ||
+  fail "UDP from ExitLag's slice broke"
+(($(seen 'udp udpgame .*:27015 via direct') == 1)) || fail "ExitLag's own UDP was captured"
+ok "ExitLag's own slice not captured"
 out=$(udp_as bob 27015)
 [[ $out == "server:hi 203.0.113.1 27015" ]] || fail "bob's UDP broke: $out"
 out=$(udp_as bob 40000 exitlag-run dota-2 --)
@@ -101,6 +110,12 @@ if runuser -u alice -- systemctl --no-ask-password restart systemd-journald.serv
   fail "alice could restart another unit"
 fi
 ok "alice cannot manage other units"
+
+# an upgrade that fails leaves the installed files alone
+echo "# changed" >>/usr/local/lib/exitlag-linux/exitlag-redirect.py
+/src/redirector/system-install.sh --user alice --games no-such-game 2>/dev/null && fail "installed an unknown game"
+tail -n 1 /usr/local/lib/exitlag-linux/exitlag-redirect.py | grep -q changed || fail "a failed install replaced files"
+ok "a failed install changes nothing"
 
 runuser -u alice -- systemctl --no-ask-password stop exitlag-redirect.service || fail "alice could not stop it"
 if nft list table ip exitlag_redirect >/dev/null 2>&1; then fail "table left after stop"; fi
