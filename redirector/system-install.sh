@@ -106,10 +106,10 @@ Restart=on-failure
 RestartSec=2
 
 DynamicUser=yes
-# IP_TRANSPARENT: answer the games from the servers' addresses
+# UDP: TPROXY, and answers to the games from the servers' addresses
 CapabilityBoundingSet=CAP_NET_RAW
 AmbientCapabilities=CAP_NET_RAW
-LimitNOFILE=8192
+LimitNOFILE=4096
 NoNewPrivileges=yes
 PrivateDevices=yes
 ProtectHome=yes

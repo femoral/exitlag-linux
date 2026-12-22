@@ -26,7 +26,7 @@ if [[ ${1:-} == --as-root ]]; then
   nft=$2 ip=$3 uid=$4; shift 4  # then: the redirector's command line
   pid=
   # shellcheck disable=SC2329 # run by the EXIT trap
-  cleanup() { [[ -n $pid ]] && kill "$pid" 2>/dev/null; "$here/rules.sh" remove "$nft" "$ip"; true; }
+  cleanup() { if [[ -n $pid ]]; then kill "$pid" 2>/dev/null || true; fi; "$here/rules.sh" remove "$nft" "$ip"; true; }
   trap cleanup EXIT
   trap 'exit 130' INT TERM HUP
   "$here/rules.sh" apply "$nft" "$ip" "$uid" "$@"

@@ -4,6 +4,7 @@ usage: python3 -I inner.py <nft> <ip> <wine> <repo> <dir with fakelag.exe + nfap
 A server namespace holds 203.0.113.1 and .2 (echo on every tested port: "server:<data>"); this one the
 rules, the redirector, fakelag.exe under Wine and, in the game slice, the "game".
 """
+import ctypes
 import os
 import pathlib
 import re
@@ -36,14 +37,20 @@ def servers(ready):
 import selectors, socket, sys
 sel = selectors.DefaultSelector()
 for h in ("{S1}", "{S2}"):
-    for p in (27015, 40000):
+    for p in (443, 27015, 40000, 40001):
         u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind((h, p)); sel.register(u, 1, "u")
     t = socket.socket(); t.bind((h, 50000)); t.listen(); sel.register(t, 1, "t")
 print("up", flush=True)
 while True:
     for k, _ in sel.select():
         if k.data == "u":
-            d, a = k.fileobj.recvfrom(65535); k.fileobj.sendto(b"server:" + d, a)
+            d, a = k.fileobj.recvfrom(65535)
+            if d.startswith(b"poke"):  # contact port 5500 there from a new address, tell where the answer came from
+                n = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); n.bind((h, 0)); n.settimeout(2)
+                n.sendto(b"hello", (a[0], 5500))
+                try: d = b"answer from %d" % n.recvfrom(100)[1][1]
+                except OSError: d = b"no answer"
+            k.fileobj.sendto(b"server:" + d, a)
         else:
             c, _ = k.fileobj.accept(); c.sendall(b"server:" + c.recv(100)); c.close()
 """
@@ -65,6 +72,14 @@ while True:
     p.stdin.write("\n")
     p.stdin.flush()
     assert p.stdout.readline() == "up\n"
+
+
+def only_net_raw():
+    """in the child: the system unit's privileges (uid 0 has what the bounding set allows)"""
+    libc = ctypes.CDLL(None, use_errno=True)
+    for cap in range(41):
+        if cap != 13:  # CAP_NET_RAW
+            libc.prctl(24, cap, 0, 0, 0)  # PR_CAPBSET_DROP
 
 
 def start(args, log, **kw):
@@ -125,7 +140,7 @@ def main():
     sh(str(repo / "redirector/rules.sh"), "apply", nft, ip, uid, str(rules))  # again: a reload
     n = subprocess.run([ip, "-4", "rule", "show", "pref", "100"], capture_output=True, text=True).stdout.count("0x2f74")
     check("applying the rules twice leaves one routing rule", n == 1, n)
-    start([*redirector, "--user", uid], "redirector.log")
+    start([*redirector, "--user", uid], "redirector.log", preexec_fn=only_net_raw)
     check("the redirector is up", wait_for("redirector.log", "listening on", 10), (work / "redirector.log").read_text())
     log = lambda: (work / "redirector.log").read_text()  # noqa: E731
     lag = lambda: (work / "fakelag.log").read_text(errors="replace")  # noqa: E731
@@ -136,6 +151,22 @@ def main():
     out = game("exitlaggame-dota-2-1.scope",
                's = socket.create_connection((S1, 50000), 5); s.sendall(b"t"); print(s.recv(100).decode())')
     check("no ExitLag: TCP goes direct", out == "server:t" and "dota-2" in log(), out)
+
+    out = game("exitlaggame-dota-2-1.scope", 's = udp(); print(ask(s, S1, 443, "q"))')
+    check("a server port below 1024", out == "server:q", out)
+    out = game("exitlaggame-dota-2-1.scope", 's = udp(); s.bind(("0.0.0.0", 40001)); print(ask(s, S1, 40001, "same"))')
+    check("a game bound to the server's port number", out == "server:same", out)
+    out = game(None, 's = udp(); s.bind(("0.0.0.0", 40001)); print("free")')
+    check("replies leave no port taken", out == "free", out)
+    holder = {}
+    host = 's = udp(); s.bind(("0.0.0.0", 5500)); d, a = s.recvfrom(100); s.sendto(b"welcome", a); print(d.decode())'
+    t = threading.Thread(target=lambda: holder.update(out=game("exitlaggame-dota-2-1.scope", host)))
+    t.start()
+    time.sleep(0.7)
+    out = game(None, 's = udp(); print(ask(s, S1, 40000, "poke"))')
+    t.join()
+    check("a peer that contacts the game gets the answer from the game's port",
+          out == "server:answer from 5500" and holder["out"] == "hello", f"{out} / {holder}")
 
     # ---- ExitLag running
     client = fakelag()
@@ -157,6 +188,14 @@ print(ask(s, S1, 40000, "reset")); time.sleep(0.3); print(ask(s, S1, 40000, "aga
 """)
     check("after EnableFiltering ExitLag is asked again", out == "server:reset\nserver:again" and
           lag().count(" 40000 -> pass") == 4, out + lag()[-600:])
+    timeouts = [pathlib.Path("/proc/sys/net/netfilter/nf_conntrack_udp_timeout" + x) for x in ("", "_stream")]
+    old = [t.read_text() for t in timeouts]
+    for t in timeouts:
+        t.write_text("1")
+    out = game("exitlaggame-dota-2-3.scope", 's = udp(); print(ask(s, S1, 27015, "late"), ask(s, S1, 27015, "next"))')
+    check("still captured after a reply that came later than conntrack remembers", out == "relay:late relay:next", out)
+    for t, v in zip(timeouts, old):
+        t.write_text(v)
     out = game("exitlaggame-dota-2-3.scope", 's = udp(); print(ask(s, S1, 27015, "x" * 1900) == "relay:" + "x" * 1900)')
     check("a datagram larger than the MTU", out == "True", out)
     out = game("exitlaggame-counter-strike-2-7.scope",

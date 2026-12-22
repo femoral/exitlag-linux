@@ -21,7 +21,7 @@ because the game's own socket keeps (game address -> original destination) under
 UDP is diverted here with TPROXY, which keeps each datagram's destination (class UdpRelay). ExitLag
 sees every datagram, through the shim's datagram channel, until it passes one: the rest between
 that socket and that server then goes direct, without the detour. Replies are sent to the game
-from the server's address (needs CAP_NET_RAW).
+as packets from the server's address (raw socket: needs CAP_NET_RAW).
 
 Games: games-catalog.json (generated from ExitLag's catalog by gen-games.py) and games.json (checked
 by hand, wins) next to this file, plus --games-file; --list searches them. Must not be subject to the
@@ -30,7 +30,6 @@ under redirect.sh, a dynamic user as a system unit).
 """
 import argparse
 import asyncio
-import collections
 import ipaddress
 import itertools
 import json
@@ -162,6 +161,9 @@ def nft_ruleset(games, user, listen_port, udp_port, tcp_ports_only=False):
         tcp.append(f"{in_slice[CLIENT_SLICE]} accept")
         udp.append(f"{in_slice[CLIENT_SLICE]} accept")
     udp.append("fib daddr type != unicast accept  # local, broadcast, multicast")
+    # a peer that contacted the game first (hosting, peer to peer) must get its answers from the port it
+    # sent to, so those go out as they are
+    udp.append("ct direction reply accept")
     to_tcp, to_udp = f"counter redirect to :{listen_port}", f"counter meta mark set {UDP_MARK:#x}"
     if GAME_SLICE in in_slice:
         match = f"{in_slice[GAME_SLICE]} meta skuid {uid} ip daddr != {{ 127.0.0.0/8, {PRIVATE_NETS} }}"
@@ -190,6 +192,10 @@ def nft_ruleset(games, user, listen_port, udp_port, tcp_ports_only=False):
     if tcp_ports_only:
         return head + chain("output", "nat hook output priority dstnat", tcp) + "}\n"
     return (head + chain("output", "nat hook output priority dstnat", tcp)
+            # UdpRelay's replies must not open connections of their own: after a pause that let the game's
+            # expire, the game's next datagram would count as the answer to one ("ct direction" below)
+            + chain("udp_replies", "filter hook output priority raw",
+                    ['oifname "lo" meta l4proto udp fib saddr type != local notrack'])
             # the mark reroutes the datagram to lo (rules.sh), where TPROXY hands it to UdpRelay
             + chain("udp_output", "route hook output priority mangle", udp)
             + chain("udp_divert", "filter hook prerouting priority mangle",
@@ -419,15 +425,18 @@ def frame(kind, flags, addr, ident, data=b""):
     return FRAME.pack(kind, flags, socket.htons(addr[1]), socket.inet_aton(addr[0]), ident) + data
 
 
-def udp_socket(addr=None, transparent=False):
+def udp_socket():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.setblocking(False)
-    if transparent:
-        s.setsockopt(socket.SOL_IP, IP_TRANSPARENT, 1)
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    if addr:
-        s.bind(addr)
     return s
+
+
+def udp_packet(src, dst, data):
+    """IPv4 packet src -> dst for a raw socket. The kernel fills in the IP length, id and checksum; a
+    UDP checksum of 0 means none, and the packet never leaves this machine."""
+    return (struct.pack("!BBHHHBBH4s4s", 0x45, 0, 0, 0, 0, 64, socket.IPPROTO_UDP, 0,
+                        socket.inet_aton(src[0]), socket.inet_aton(dst[0]))
+            + struct.pack("!HHHH", src[1], dst[1], 8 + len(data), 0) + data)
 
 
 class UdpFlow:
@@ -451,7 +460,6 @@ class UdpRelay:
     IDLE = 180  # seconds without a datagram until a flow is forgotten
     RETRY = 5  # seconds between attempts to reach the shim
     MAX_FLOWS = 400
-    MAX_REPLY_SOCKETS = 200
     MAX_PENDING = 64
     MAX_SERVERS = 4096  # per flow (a server browser asks thousands)
     BATCH = 64  # datagrams per wakeup of a socket, so that others get their turn
@@ -461,13 +469,19 @@ class UdpRelay:
         self.loop = asyncio.get_running_loop()
         self.flows = {}  # game (ip, port) -> UdpFlow
         self.by_id = {}
-        self.replies = collections.OrderedDict()  # server (ip, port) -> socket bound to it; latest last
         self.tasks = set()
         self.to_shim = udp_socket()
         self.to_shim.connect(redirector.args.shim)
-        self.listener = None
+        self.listener = self.to_game = None
         if listen:
-            self.listener = udp_socket(listen, transparent=True)
+            # raw, so that no port is taken: a socket bound to the server's address would collide with
+            # local ones on the same port, and need privileges below 1024
+            self.to_game = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_RAW)
+            self.to_game.setblocking(False)
+            self.to_game.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4 << 20)
+            self.listener = udp_socket()
+            self.listener.setsockopt(socket.SOL_IP, IP_TRANSPARENT, 1)
+            self.listener.bind(listen)
             self.listener.setsockopt(socket.SOL_IP, IP_RECVORIGDSTADDR, 1)
             self.listener.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 << 20)
             self.loop.add_reader(self.listener, self.on_game)
@@ -528,7 +542,7 @@ class UdpRelay:
             if reply == "ok":
                 await self.r.shim.request(f"udp_closed {ident}")
             return
-        if reply == "ok":
+        if reply in ("ok", "err id in use"):  # the latter: asked twice, as the first answer took too long
             flow.state = flow.SHIM
         else:
             if reply:  # an older shim: it answers, but has no UDP
@@ -612,7 +626,8 @@ class UdpRelay:
 
     def send_direct(self, flow, dst, data):
         if not flow.sock:
-            flow.sock = udp_socket(("0.0.0.0", 0))
+            flow.sock = udp_socket()
+            flow.sock.bind(("0.0.0.0", 0))
             self.loop.add_reader(flow.sock, self.on_direct, flow, flow.sock)
         try:
             flow.sock.sendto(data, dst)
@@ -632,15 +647,8 @@ class UdpRelay:
 
     def deliver(self, flow, server, data):
         """Send the game `data` as coming from `server`."""
-        sock = self.replies.get(server)
         try:
-            if sock:
-                self.replies.move_to_end(server)
-            else:
-                if len(self.replies) >= self.MAX_REPLY_SOCKETS:
-                    self.replies.popitem(last=False)[1].close()
-                sock = self.replies[server] = udp_socket(server, transparent=True)
-            sock.sendto(data, flow.addr)
+            self.to_game.sendto(udp_packet(server, flow.addr, data), (flow.addr[0], 0))
         except OSError as e:
             log.debug("udp reply from %s:%d: %s", *server, e)
 
@@ -709,7 +717,7 @@ async def main():
     try:
         relay = UdpRelay(r, args.udp_listen)  # noqa: F841  (alive as long as this frame)
     except PermissionError:
-        raise SystemExit("UDP needs CAP_NET_RAW (IP_TRANSPARENT): run as root or as the system unit")
+        raise SystemExit("UDP needs CAP_NET_RAW: run as root or as the system unit")
     log.info("listening on %s:%d, shim at %s:%d, games by port: %s; by process: %s", *args.listen, *args.shim,
              ", ".join(g.id for g in args.games) or "none",
              f"those started with exitlag-run by {args.user}" if args.user is not None else "off (no --user)")
