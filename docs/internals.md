@@ -187,12 +187,18 @@ Sandbox, display and URL bridge are described at the top of `scripts/common.sh`.
 **UDP:** `SO_ORIGINAL_DST` does not exist for UDP, so it is diverted with TPROXY: a `route` chain in
 `output` marks the datagram (0x2f74), a routing rule sends that mark to a table whose only route is
 "everything is local, on lo", and in `prerouting` `tproxy` assigns it to the redirector's socket, with
-its destination intact (`IP_RECVORIGDSTADDR`). Replies are sent from sockets bound to the *server's*
-address (`IP_TRANSPARENT`: needs `CAP_NET_RAW`, the redirector's only privilege). Reverse-path filters do
-not get in the way: datagrams looped over lo keep their route and skip the check.
+its destination intact (`IP_RECVORIGDSTADDR`). Replies are packets built on a raw socket, with the
+*server's* address as source: sockets bound to that address would collide with local ones on the same
+port, the game's own included, and need more privileges below port 1024. `CAP_NET_RAW` covers both
+this and TPROXY, and is the redirector's only privilege. Reverse-path filters do not get in the way:
+datagrams looped over lo keep their route and skip the check.
 `redirector/rules.sh` installs and removes table, rule and route. If something else deletes the routing
 rule (systemd-networkd removes foreign ones when it restarts), games' UDP goes direct, unrouted.
 
+- A peer that contacts the game first (hosting, peer to peer) reaches it directly, and the game's
+  answers go out directly too (`ct direction reply`), from the port the peer knows. For that to hold,
+  the redirector's own replies are not tracked (`udp_replies`): otherwise a reply after conntrack
+  forgot the game's connection would look like such a peer.
 - One flow per game socket = one endpoint for ExitLag, forgotten after 180 s without a datagram.
 - Datagrams go to the shim over a datagram channel (UDP on the control channel's port, frames
   described in `shim/nfapi/nfapi.c`, "UDP endpoints"). The shim sees from the calls ExitLag makes inside

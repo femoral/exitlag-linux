@@ -130,9 +130,9 @@ in
         RestartSec = 2;
 
         DynamicUser = true;
-        CapabilityBoundingSet = "CAP_NET_RAW"; # IP_TRANSPARENT
+        CapabilityBoundingSet = "CAP_NET_RAW"; # UDP: TPROXY, answers from the servers' addresses
         AmbientCapabilities = "CAP_NET_RAW";
-        LimitNOFILE = 8192;
+        LimitNOFILE = 4096;
         NoNewPrivileges = true;
         PrivateDevices = true;
         ProtectHome = true;

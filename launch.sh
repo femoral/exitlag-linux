@@ -67,7 +67,8 @@ redirect_log() { sed -u 's/^/redirect: /' | tee -a "$log" >&2; }
 REDIRECT_PID='' JOURNAL_PID=''
 start_redirect() {
   if [[ $(systemctl show -p LoadState --value "$UNIT" 2>/dev/null) == loaded ]]; then
-    systemctl start "$UNIT" || die "could not start $UNIT"
+    # restart: if it is still active, its rules may refer to slices that no longer exist
+    systemctl restart "$UNIT" || die "could not start $UNIT"
     journalctl -q -f -n 0 -o cat -u "$UNIT" > >(redirect_log) 2>&1 &
     JOURNAL_PID=$!
   else
