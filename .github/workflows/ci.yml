@@ -20,15 +20,16 @@ jobs:
           persist-credentials: false
       - name: shellcheck
         run: |
-          shellcheck -x launch.sh install.sh scripts/common.sh scripts/headless.sh scripts/repy \
-            shim/build.sh shim/apply.sh redirector/redirect.sh redirector/system-install.sh tests/distro/*.sh
+          shellcheck -x launch.sh install.sh exitlag-run scripts/common.sh scripts/headless.sh scripts/repy \
+            shim/build.sh shim/apply.sh redirector/redirect.sh redirector/rules.sh redirector/system-install.sh \
+            tests/distro/*.sh tests/e2e/run.sh
       - name: python
         run: |
-          python3 -m py_compile redirector/*.py scripts/*.py shim/nfapi/gen-def.py
+          python3 -m py_compile redirector/*.py scripts/*.py shim/nfapi/gen-def.py tests/e2e/inner.py
           python3 -I shim/nfapi/gen-def.py --check shim/nfapi/nfapi.def shim/nfapi/nfapi.c
           python3 -I redirector/exitlag-redirect.py --games poe2 --print-nft 1000
           # every known game loads (the generated ones included)
-          python3 -I redirector/exitlag-redirect.py --print-nft 1000 --games "$(python3 -I -c 'import json; print(",".join({**json.load(open("redirector/games-catalog.json")), **json.load(open("redirector/games.json"))}))')" >/dev/null
+          python3 -I redirector/exitlag-redirect.py --check
 
   shim:
     runs-on: ubuntu-latest

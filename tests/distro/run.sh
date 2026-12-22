@@ -5,7 +5,8 @@
 #                                                 print every output's DLL imports
 #   tests/distro/run.sh system-install [os...]    redirector/system-install.sh under a booted
 #                                                 systemd (fedora, debian): polkit start as the
-#                                                 user, redirect, no capture of other users,
+#                                                 user, TCP and UDP capture by port and by process
+#                                                 (exitlag-run), no capture of other users,
 #                                                 cleanup on stop and uninstall
 #   tests/distro/run.sh fresh-install <installer.exe>
 #                                                 Arch + its Wine on a virtual display: install.sh,
@@ -45,7 +46,7 @@ case ${1:-} in
       echo "== $os"
       "$engine" build -q -t "exitlag-test-$os" -f "$here/Containerfile.$os" "$here" >/dev/null
       name=exitlag-test-$os-$$
-      "$engine" run -d --name "$name" --systemd=always --cap-add NET_ADMIN --cap-add SYS_ADMIN \
+      "$engine" run -d --name "$name" --systemd=always --cap-add NET_ADMIN --cap-add NET_RAW --cap-add SYS_ADMIN \
         -v "$src":/src:ro -v "$here/system-install.sh":/test.sh:ro "exitlag-test-$os" >/dev/null
       "$engine" exec "$name" /test.sh || rc=$?
       "$engine" rm -f "$name" >/dev/null

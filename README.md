@@ -5,9 +5,9 @@
 Run the [ExitLag](https://www.exitlag.com) Windows client on Linux and route your games'
 connections through it, as you would on Windows.
 
-**Status:** working with ExitLag 5.25.0 and Path of Exile 2 (Steam/Proton), tested in play. About
-290 more games that connect over TCP come pre-configured from ExitLag's catalog, untested one by one
-([Configure a game](#configure-a-game)); games that play over UDP are not supported yet.
+**Status:** working with ExitLag 5.25.0 and Path of Exile 2 (Steam/Proton), tested in play. The
+other games ExitLag supports (about 2690) come pre-configured from its catalog, over TCP and UDP,
+untested one by one ([Configure a game](#configure-a-game)).
 
 ## Contents
 
@@ -30,11 +30,12 @@ connections through it, as you would on Windows.
 ![How exitlag-linux routes a game connection through ExitLag](docs/how-it-works.svg)
 
 1. Your game connects to its server as usual.
-2. An nftables rule redirects **your user's** connections to that game's ports to the
-   **redirector**, a small Linux program.
+2. nftables rules divert the game's connections to the **redirector**, a small Linux program: either
+   everything a game sends that you start with `exitlag-run`, or **your user's** connections to the
+   ports of the games you selected.
 3. The redirector tells the **shim** about the connection: "the game is connecting to this
    server". On Windows, ExitLag learns this from its network driver; under Wine, the shim takes the
-   driver's place.
+   driver's place. (For UDP, the game's datagrams take this way too.)
 4. ExitLag decides, as on Windows, to relay the connection, and the redirector passes the game's
    data through ExitLag.
 5. ExitLag sends it through its relay servers to the game server.
@@ -58,13 +59,14 @@ details: [`docs/internals.md`](docs/internals.md).
   |---|---|
   | Wine **11 or newer**, with 32-bit support | runs ExitLag (its installer is 32-bit) |
   | bubblewrap | the sandbox around ExitLag |
-  | nftables | the rule that redirects the game's connections |
+  | nftables, iproute2 | the rules that divert the game's connections |
   | python3 | the redirector |
-  | sudo | installing the rule (once, see step 4 of [Install](#install)) |
+  | sudo | installing the rules (once, see step 4 of [Install](#install)) |
   | MinGW-w64 | only when building the shim yourself ([Build from source](#build-from-source)) |
 
-- systemd and polkit (present on nearly every desktop distribution) let the redirector start
-  without a password.
+- systemd (present on nearly every desktop distribution): recognizes the games started with
+  `exitlag-run`, and is needed for any UDP. With polkit, it lets the redirector start without a
+  password.
 
 ## Install
 
@@ -74,7 +76,7 @@ details: [`docs/internals.md`](docs/internals.md).
 <summary><b>Arch Linux, CachyOS, EndeavourOS, Manjaro</b></summary>
 
 ```sh
-sudo pacman -S --needed wine bubblewrap nftables python mingw-w64-gcc
+sudo pacman -S --needed wine bubblewrap nftables iproute2 python mingw-w64-gcc
 ```
 
 </details>
@@ -83,7 +85,7 @@ sudo pacman -S --needed wine bubblewrap nftables python mingw-w64-gcc
 <summary><b>Fedora, Nobara</b></summary>
 
 ```sh
-sudo dnf install wine bubblewrap nftables python3 mingw64-gcc
+sudo dnf install wine bubblewrap nftables iproute python3 mingw64-gcc
 ```
 
 </details>
@@ -102,7 +104,7 @@ codename=$(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
 sudo wget -NP /etc/apt/sources.list.d/ "https://dl.winehq.org/wine-builds/ubuntu/dists/$codename/winehq-$codename.sources"
 sudo apt update
 sudo apt install --install-recommends winehq-stable
-sudo apt install bubblewrap nftables python3 gcc-mingw-w64-x86-64
+sudo apt install bubblewrap nftables iproute2 python3 gcc-mingw-w64-x86-64
 ```
 
 </details>
@@ -120,7 +122,7 @@ codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
 sudo wget -NP /etc/apt/sources.list.d/ "https://dl.winehq.org/wine-builds/debian/dists/$codename/winehq-$codename.sources"
 sudo apt update
 sudo apt install --install-recommends winehq-stable
-sudo apt install bubblewrap nftables python3 gcc-mingw-w64-x86-64
+sudo apt install bubblewrap nftables iproute2 python3 gcc-mingw-w64-x86-64
 ```
 
 </details>
@@ -186,8 +188,8 @@ sudo redirector/system-install.sh
 ```
 
 This installs a system service that `./launch.sh` starts together with ExitLag and stops when
-ExitLag exits; a polkit rule allows only you to do that, without a password. If you skip this
-step, `./launch.sh` asks for your sudo password each time instead. On NixOS, use the module
+ExitLag exits; a polkit rule allows only you to do that, without a password. It also installs the
+`exitlag-run` command. If you skip this step, `./launch.sh` asks for your sudo password each time instead. On NixOS, use the module
 instead: [NixOS and the Nix flake](#nixos-and-the-nix-flake).
 
 ### 5. First start
@@ -207,11 +209,12 @@ Done. From now on, [Using it](#using-it) is all you need.
 ## Using it
 
 1. Start ExitLag with `./launch.sh` (it starts the redirector as well).
-2. Start your game as usual, e.g. from Steam.
+2. Start your game as usual, e.g. from Steam (games other than Path of Exile 2: see
+   [Configure a game](#configure-a-game) once).
 3. When you are done, quit ExitLag from its tray icon (right-click → Exit), press Ctrl-C in its
-   terminal, or run `./launch.sh --kill`. The redirector stops with it, and its rule is removed.
+   terminal, or run `./launch.sh --kill`. The redirector stops with it, and its rules are removed.
 
-**Is it working?** Each connection the redirector handles is logged as `via exitlag` (relayed) or
+**Is it working?** Each connection the redirector handles (for UDP, each server) is logged as `via exitlag` (relayed) or
 `via direct` (ExitLag passed it, or isn't running):
 
 ```sh
@@ -223,7 +226,7 @@ system journal (on Debian/Ubuntu: member of the `adm` or `systemd-journal` group
 without the system service. More evidence:
 
 ```sh
-sudo nft list table ip exitlag_redirect               # the rule; its counter grows per connection
+sudo nft list table ip exitlag_redirect               # the rules; their counters grow
 grep -E '\] -> (proxify|pass)' state/home/client.log  # ExitLag's decision for each connection
 ```
 
@@ -254,9 +257,53 @@ not keep the 5.24 session.
 
 ## Configure a game
 
-The redirector needs to know, for each game, **which connections are the game's** (the server
-ports) and **which process name ExitLag expects** for it. These come from ExitLag's own rules for
-the game. About 290 games are configured already:
+ExitLag relays about 2690 games, and all of them are configured already. Find yours by part of its
+name:
+
+```sh
+python3 -I redirector/exitlag-redirect.py --list "dota"
+```
+
+There are two ways to tell the launcher which connections are the game's. In both cases, also enable
+the game inside ExitLag.
+
+### Start the game with `exitlag-run` (any game)
+
+All connections of the game, TCP and UDP, go to ExitLag, which relays those its rules name; your other
+programs are not touched. In Steam, open the game's Properties → General → Launch options, and enter
+(with the path to your copy, and the id from `--list`):
+
+```
+/path/to/exitlag-linux/exitlag-run dota-2 -- %command%
+```
+
+In Lutris and Heroic, set `/path/to/exitlag-linux/exitlag-run dota-2 --` as the game's command prefix
+(wrapper command). In a terminal: `exitlag-run dota-2 -- ./game`. After step 4 of the install, and on
+NixOS with the module, `exitlag-run` is also on the `PATH`.
+
+Start ExitLag (`./launch.sh`) before the game connects. Without ExitLag, the game runs as usual, direct.
+This needs systemd; the Flatpak version of Steam, whose sandbox cannot reach it, is untested.
+
+### Or select it by its ports (some games)
+
+About 560 games use few enough ports to be recognized by them, without changing how you start them.
+`--list` shows their `tcp` and `udp` ports; the others say `exitlag-run only`. `poe2` is selected by
+default. To select other or several games, give their ids:
+
+```sh
+EXITLAG_GAMES=poe2,mygame ./launch.sh                    # without the system service
+sudo redirector/system-install.sh --games poe2,mygame    # with it (run again to change)
+```
+
+On NixOS: `services.exitlag-redirect.games = [ "poe2" "mygame" ];`.
+
+- **All your programs' connections to these ports are captured**, and two selected games must not
+  share ports. Voice chat uses random high UDP ports, for example; if a game's range catches it, use
+  `exitlag-run` for that game instead.
+- A `note` in the list says what of a game this way does not route, e.g. `only exitlag-run routes its
+  UDP`.
+
+### Where the entries come from
 
 - [`redirector/games.json`](redirector/games.json): checked by hand and tested in play.
 
@@ -266,30 +313,7 @@ the game. About 290 games are configured already:
   | `mabinogi` | Mabinogi | 8000–9000 except 8080, 8443, 8888; 11000–11100 |
 
 - [`redirector/games-catalog.json`](redirector/games-catalog.json): generated from ExitLag's game
-  catalog, for every game whose rules name specific TCP ports. Untested one by one; please report
-  what works.
-
-Find a game's id by part of its name:
-
-```sh
-python3 -I redirector/exitlag-redirect.py --list "lost ark"
-```
-
-Games that are missing could not be generated: about 1100 let ExitLag relay *all* of the game's
-TCP connections, which this launcher cannot single out yet (it selects connections by port, for
-all of your programs), and about 800 play over UDP only.
-
-### Choose the games
-
-`poe2` is the default. To route other or several games, give their ids:
-
-```sh
-EXITLAG_GAMES=poe2,mygame ./launch.sh                    # without the system service
-sudo redirector/system-install.sh --games poe2,mygame    # with it (run again to change)
-```
-
-On NixOS: `services.exitlag-redirect.games = [ "poe2" "mygame" ];`. In every case, also enable
-the game inside ExitLag.
+  catalog. Untested one by one; please report what works.
 
 ### Add a game
 
@@ -303,6 +327,7 @@ and pass it with `EXITLAG_GAMES_FILE=/path/to/my-games.json` or
     "name": "My Game",
     "exe": "C:\\Program Files\\My Game\\MyGame.exe",
     "tcp": "7000-7100, 9000",
+    "udp": "7000-7100",
     "dest": "203.0.113.0/24"
   }
 }
@@ -312,21 +337,17 @@ and pass it with `EXITLAG_GAMES_FILE=/path/to/my-games.json` or
 |---|---|
 | `name` | Display name, for you. |
 | `exe` | The game's process as ExitLag knows it. Only the file name matters (`MyGame.exe`), and it must be one ExitLag lists for that game. |
-| `tcp` | The server ports ExitLag relays for the game. Connections from your user to these ports are captured. |
-| `dest` | Optional: only capture connections to this IPv4 range. |
-| `app`, `note` | Optional, for you: ExitLag's app id, and what of the game is not routed (in generated entries). |
+| `tcp`, `udp` | Optional: the server ports ExitLag relays for the game, for capture by port. Without both, start the game with `exitlag-run`. |
+| `dest` | Optional: by port, only capture connections to this IPv4 range. |
+| `app`, `note` | Optional, for you: ExitLag's app id, and what of the game is not routed by port (in generated entries). |
 
-Both `exe` and `tcp` come from ExitLag's own rules for the game, which are not shown in its
+`exe` and the ports come from ExitLag's own rules for the game, which are not shown in its
 interface. With ExitLag running, `python3 -I scripts/shimctl.py catalog` lists every game's rules,
 and `redirector/gen-games.py` turns them into entries
 ([`docs/internals.md`](docs/internals.md), "The app catalog"). If you check a game in play, please
 contribute its entry so others can use it.
 
-Limits:
-- **TCP only.** Games that play over UDP (most shooters) cannot be routed yet. Entries in
-  `games-catalog.json` whose `note` says so have their TCP part routed only.
-- **Matching is by port.** Other programs of yours that connect to the same ports are routed too,
-  and two selected games must not share ports.
+Limit: **IPv4 only.** What a game sends over IPv6 goes direct.
 
 ## Build from source
 
@@ -392,10 +413,10 @@ The flake provides a NixOS module that does what `redirector/system-install.sh` 
 
 | Option | Default | Meaning |
 |---|---|---|
-| `enable` | `false` | Install the `exitlag-redirect` service and its polkit rule. |
+| `enable` | `false` | Install the `exitlag-redirect` service, its polkit rule and `exitlag-run`. |
 | `user` | (required) | Your user name. |
-| `games` | `[ "poe2" ]` | Game ids to route ([Configure a game](#configure-a-game)). |
-| `extraGames` | `{ }` | More game definitions: `name`, `exe`, `tcp`, `dest`, as in `games.json`. |
+| `games` | `[ "poe2" ]` | Ids of the games to capture by port ([Configure a game](#configure-a-game)). |
+| `extraGames` | `{ }` | More game definitions: `name`, `exe`, `tcp`, `udp`, `dest`, as in `games.json`. |
 
 The service does not start at boot; `./launch.sh` starts and stops it with ExitLag.
 
@@ -410,7 +431,9 @@ The service does not start at boot; `./launch.sh` starts and stops it with ExitL
 | Asked for the sudo password at every start | Run [Install, step 4](#4-let-the-redirector-start-without-a-password-recommended). |
 | Connections show `via direct` | Enable the game in ExitLag, and make sure you are signed in. |
 | ExitLag stops at start with "Wrong DLL present", or `client.log` says `Nfsdk bad driver version` | Your ExitLag version and the exitlag-linux release do not match ([Updating ExitLag](#using-it)): update exitlag-linux, or install the ExitLag version it supports. |
-| No connections show up at all | The game uses other ports than its `tcp` entry, or UDP (not supported), or it is not in `EXITLAG_GAMES`. |
+| No connections show up at all | Start the game with [`exitlag-run`](#configure-a-game), after ExitLag. By port: the game uses other ports than its entry, or it is not selected. |
+| `exitlag-run: no scope from the systemd user manager` | The game runs without ExitLag: there is no systemd user session, or the game's launcher is in a sandbox that hides it (Flatpak). |
+| `shim: err unknown command (UDP goes direct …)` | The installed shim is older than the redirector: `shim/apply.sh`, then restart ExitLag. |
 | Sign-in with e-mail fails at the captcha | Use Google or Discord. |
 | No tray icon | See **Tray icon** in [Using it](#using-it). |
 | Anything else | `state/home/client.log` is ExitLag's full debug log, `state/logs/` has each session's console. When you report a problem, remove your e-mail address and IP addresses from them first. |
@@ -434,10 +457,11 @@ session. On NixOS, remove the module from your configuration instead of the seco
   files, the X display, the GPU, and its own home directory `state/home`. Your real home directory,
   SSH keys and `/run` are hidden. It uses your network connection, which it needs.
 - Links ExitLag opens (sign-in) go to your normal browser; only `http(s)` links are passed on.
-- Root is used for one thing: adding and removing the nftables rule. The redirector itself runs as
-  an unprivileged system user (system service) or under sudo (without it). The system service runs
+- Root is used for one thing: adding and removing the nftables table and one routing rule. The redirector
+  itself runs as a system user whose only privilege is `CAP_NET_RAW`, needed to answer a game's UDP
+  from its server's address (system service), or under sudo (without it). The system service runs
   a root-owned copy in `/usr/local/lib/exitlag-linux`, never files from your checkout.
-- While ExitLag runs, the shim listens on `127.0.0.1:47800`; local programs can talk to it.
+- While ExitLag runs, the shim listens on `127.0.0.1:47800` (TCP and UDP); local programs can talk to it.
 - `state/` contains your ExitLag session and logs with your e-mail address. Do not share it
   unredacted.
 
@@ -446,11 +470,12 @@ session. On NixOS, remove the module from your configuration instead of the seco
 | Path | What |
 |---|---|
 | `install.sh`, `launch.sh` | install ExitLag into the prefix; run it together with the redirector |
-| `redirector/` | the redirector, `games.json` (by hand), `games-catalog.json` + `gen-games.py` (generated from ExitLag's catalog), `system-install.sh`, `redirect.sh` (sudo fallback), `selftest.py` |
+| `exitlag-run` | starts a game so that all its connections are captured |
+| `redirector/` | the redirector, `rules.sh` (nftables and routing), `games.json` (by hand), `games-catalog.json` + `gen-games.py` (generated from ExitLag's catalog), `system-install.sh`, `redirect.sh` (sudo fallback), `selftest.py` |
 | `shim/` | the shim's sources, `build.sh`, `apply.sh` |
 | `scripts/` | the sandbox (`common.sh`), `headless.sh` (ExitLag on a virtual display), debugging and reverse-engineering tools |
 | `nix/`, `flake.nix` | the NixOS module and its VM test |
-| `tests/distro/` | container tests for other distributions |
+| `tests/distro/`, `tests/e2e/` | container tests for other distributions; the capture end to end with a fake ExitLag |
 | `docs/` | how ExitLag works under Wine, notes per ExitLag version, upgrade steps, reverse-engineering notes; the diagram (`how-it-works.excalidraw`, editable on excalidraw.com, exported to SVG with embedded fonts) |
 | `state/`, `vendor/` | your prefix, logs and ExitLag's installer; local only, never committed |
 
@@ -459,10 +484,11 @@ Tests:
 | Command | Checks |
 |---|---|
 | `tests/distro/run.sh build` | the shim builds on Arch, Debian and Fedora and needs no MinGW runtime DLLs |
-| `tests/distro/run.sh system-install` | the system service on Fedora and Debian: passwordless start, redirect, cleanup |
+| `tests/distro/run.sh system-install` | the system service on Fedora and Debian: passwordless start, capture of TCP and UDP by port and by process, cleanup |
+| `tests/e2e/run.sh` | capture, redirector and shim together under Wine, with a small program in ExitLag's place; no root, no account |
 | `tests/distro/run.sh fresh-install <installer.exe>` | a fresh install with Arch's Wine, up to ExitLag accepting the shim |
 | the VM test in [`nix/vm-test.nix`](nix/vm-test.nix) | the NixOS module |
-| `python3 -I redirector/selftest.py` | with ExitLag running and signed in: one connection relayed end to end |
+| `python3 -I redirector/selftest.py [--udp]` | with ExitLag running, signed in and the game enabled (Path of Exile 2; Mabinogi for `--udp`): traffic relayed end to end |
 
 New ExitLag versions: [`docs/upgrading.md`](docs/upgrading.md). Orientation for coding agents:
 [`AGENTS.md`](AGENTS.md).

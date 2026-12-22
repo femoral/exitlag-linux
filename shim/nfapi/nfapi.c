@@ -412,6 +412,199 @@ static void fmt_sa(char *out, size_t n, const unsigned char *a)
 }
 
 /*
+ * ---- UDP endpoints ----
+ *
+ * With the real driver every datagram of a filtered UDP socket passes through ExitLag (contract:
+ * docs/internals.md, "UDP"). Here the redirector captures the datagrams and exchanges them with the
+ * shim over a datagram channel: UDP on the control channel's address and port, one frame per datagram.
+ *   frame: u8 type, u8 flags, u16 port, u32 IPv4 address (both network order), u64 endpoint id
+ *          (little endian), then the payload; the address is the game server's
+ *   redirector -> shim
+ *     SEND      a datagram the game sent. F_VERDICT: tell what became of it even if ExitLag took it
+ *   shim -> redirector (to the address the endpoint's last SEND came from)
+ *     RECV      a datagram for the game
+ *     PASS      ExitLag lets this one go: send it to the server yourself. F_OFFLOAD: and everything
+ *               else this endpoint exchanges with that server, without asking again
+ *     TAKEN     ExitLag took it (relays or drops it); only sent for F_VERDICT
+ *     REFILTER  forget all F_OFFLOADs of the endpoint: ExitLag's rules changed
+ *     UNKNOWN   no such endpoint (ExitLag restarted): announce it again; payload returned
+ * Endpoints are announced over the control channel (udp_created / udp_closed): one per local
+ * address:port of the game, whatever the number of servers.
+ */
+#pragma pack(push, 1)
+typedef struct {
+    unsigned long processId;
+    unsigned short ip_family;
+    unsigned char localAddress[28];
+} NF_UDP_CONN_INFO;
+typedef struct {
+    unsigned long flags;
+    long optionsLength;
+    unsigned char options[1];
+} NF_UDP_OPTIONS;
+struct udp_frame {
+    unsigned char type, flags;
+    unsigned short port;
+    unsigned long addr;
+    ENDPOINT_ID id;
+};
+#pragma pack(pop)
+typedef char udp_info_size_check[sizeof(NF_UDP_CONN_INFO) == 34 ? 1 : -1];
+typedef char udp_options_size_check[sizeof(NF_UDP_OPTIONS) == 9 ? 1 : -1];
+typedef char udp_frame_size_check[sizeof(struct udp_frame) == 16 ? 1 : -1];
+
+enum { UF_SEND = 1, UF_RECV, UF_PASS, UF_TAKEN, UF_REFILTER, UF_UNKNOWN };
+enum { F_VERDICT = 1, F_OFFLOAD = 1 };
+
+typedef void (*vt_udp_fn)(void *self, ENDPOINT_ID id, NF_UDP_CONN_INFO *info);
+typedef void (*vt_udp_data_fn)(void *self, ENDPOINT_ID id, const unsigned char *remote, const char *buf, int len,
+                               NF_UDP_OPTIONS *options);
+
+#define MAX_UDP 512
+static struct udp_ep {
+    ENDPOINT_ID id;
+    NF_UDP_CONN_INFO info;
+    struct sockaddr_in peer; /* the redirector's socket; sin_port 0 until its first frame */
+    DWORD used;              /* GetTickCount of the last datagram */
+    unsigned refilters;      /* nf_udpEnableFiltering calls so far */
+} g_udp[MAX_UDP];
+static CRITICAL_SECTION g_udp_lock; /* ExitLag posts replies from its own threads */
+static SOCKET g_udp_sock = INVALID_SOCKET;
+
+/*
+ * The udpSend call in progress, on the event thread. ExitLag decides synchronously: it calls
+ * nf_udpPostSend (and nf_udpAddRemoteAddrRule) from inside the handler to pass a datagram, and
+ * nothing when it relays or drops it.
+ */
+static struct {
+    DWORD thread;
+    ENDPOINT_ID id;
+    const char *data;
+    int posted, offload;
+    struct sockaddr_in to;
+} g_send;
+
+static struct udp_ep *udp_find(ENDPOINT_ID id) /* under g_udp_lock */
+{
+    for (int i = 0; i < MAX_UDP; i++)
+        if (g_udp[i].id == id) return &g_udp[i];
+    return NULL;
+}
+
+static void udp_frame_to(const struct sockaddr_in *peer, int type, int flags, ENDPOINT_ID id,
+                         const struct sockaddr_in *remote, const char *data, int len)
+{
+    struct udp_frame f = { .type = (unsigned char)type, .flags = (unsigned char)flags, .id = id };
+    if (remote) { f.port = remote->sin_port; f.addr = remote->sin_addr.s_addr; }
+    WSABUF b[2] = { { sizeof f, (char *)&f }, { data && len > 0 ? (ULONG)len : 0, (char *)data } };
+    DWORD sent;
+    WSASendTo(g_udp_sock, b, 2, &sent, 0, (const struct sockaddr *)peer, sizeof *peer, NULL, NULL); /* full: dropped, as UDP is */
+}
+
+/* a frame to the redirector that owns endpoint `id`; 0 when there is none (yet) */
+static int udp_frame_ep(int type, int flags, ENDPOINT_ID id, const struct sockaddr_in *remote, const char *data, int len)
+{
+    struct sockaddr_in peer = { 0 };
+    EnterCriticalSection(&g_udp_lock);
+    struct udp_ep *ep = udp_find(id);
+    if (ep) peer = ep->peer;
+    LeaveCriticalSection(&g_udp_lock);
+    if (!peer.sin_port) return 0;
+    udp_frame_to(&peer, type, flags, id, remote, data, len);
+    return 1;
+}
+
+static void udp_close(void *h, ENDPOINT_ID id) /* event thread */
+{
+    NF_UDP_CONN_INFO info;
+    EnterCriticalSection(&g_udp_lock);
+    struct udp_ep *ep = udp_find(id);
+    if (ep) { info = ep->info; ep->id = 0; }
+    LeaveCriticalSection(&g_udp_lock);
+    if (ep) ((vt_udp_fn)VTBL(h)[VT_udpClosed])(h, id, &info);
+}
+
+static void udp_create(void *h, ENDPOINT_ID id, const NF_UDP_CONN_INFO *info) /* event thread */
+{
+    ENDPOINT_ID evict = 0;
+    EnterCriticalSection(&g_udp_lock);
+    struct udp_ep *ep = udp_find(0);
+    if (!ep) { /* full (a redirector that died never closed its endpoints): the longest unused goes */
+        DWORD now = GetTickCount();
+        ep = &g_udp[0];
+        for (int i = 1; i < MAX_UDP; i++)
+            if (now - g_udp[i].used > now - ep->used) ep = &g_udp[i];
+        evict = ep->id;
+    }
+    LeaveCriticalSection(&g_udp_lock);
+    if (evict) udp_close(h, evict); /* only this thread adds endpoints, so the slot stays free */
+    EnterCriticalSection(&g_udp_lock);
+    memset(ep, 0, sizeof *ep);
+    ep->id = id;
+    ep->info = *info;
+    ep->used = GetTickCount();
+    LeaveCriticalSection(&g_udp_lock);
+    NF_UDP_CONN_INFO copy = *info;
+    ((vt_udp_fn)VTBL(h)[VT_udpCreated])(h, id, &copy);
+}
+
+/* One datagram of the game through ExitLag's handler. Returns UF_PASS (then *to and *offload are set)
+   or UF_TAKEN. `data` must be the buffer ExitLag is to see. */
+static int udp_send(void *h, ENDPOINT_ID id, const struct sockaddr_in *remote, const char *data, int len,
+                    struct sockaddr_in *to, int *offload)
+{
+    unsigned char ra[28] = { 0 };
+    NF_UDP_OPTIONS opts = { 0 }; /* ExitLag copies it and hands it back with the replies */
+    memcpy(ra, remote, sizeof *remote);
+    memset(&g_send, 0, sizeof g_send);
+    g_send.thread = GetCurrentThreadId();
+    g_send.data = data;
+    g_send.id = id;
+    ((vt_udp_data_fn)VTBL(h)[VT_udpSend])(h, id, ra, data, len, &opts);
+    g_send.id = 0;
+    *to = g_send.to;
+    *offload = g_send.offload;
+    return g_send.posted ? UF_PASS : UF_TAKEN;
+}
+
+/* datagram channel: the frames waiting on the socket (a bounded number, so the control clients on
+   the same thread get their turn) */
+static void udp_read(void *h)
+{
+    static char buf[65536];
+    const struct udp_frame *f = (const void *)buf;
+    for (int n = 0; n < 64; n++) {
+        struct sockaddr_in from, remote = { .sin_family = AF_INET }, to;
+        int fl = sizeof from, offload;
+        int r = recvfrom(g_udp_sock, buf, sizeof buf, 0, (struct sockaddr *)&from, &fl);
+        if (r < 0) {
+            if (WSAGetLastError() == WSAECONNRESET) continue; /* an earlier frame's reader is gone */
+            return;
+        }
+        if (r < (int)sizeof *f || f->type != UF_SEND || !f->id) continue;
+        remote.sin_port = f->port;
+        remote.sin_addr.s_addr = f->addr;
+        const char *data = buf + sizeof *f;
+        int len = r - (int)sizeof *f;
+        EnterCriticalSection(&g_udp_lock);
+        struct udp_ep *ep = udp_find(f->id);
+        unsigned refilters = 0;
+        if (ep) { ep->peer = from; ep->used = GetTickCount(); refilters = ep->refilters; }
+        LeaveCriticalSection(&g_udp_lock);
+        if (!ep) { udp_frame_to(&from, UF_UNKNOWN, 0, f->id, &remote, data, len); continue; }
+        if (udp_send(h, f->id, &remote, data, len, &to, &offload) == UF_PASS) {
+            /* rules that changed during the call void its offload; sent under the lock, so that a
+               later REFILTER also arrives later (only this thread changes ep->id: it is still ours) */
+            EnterCriticalSection(&g_udp_lock);
+            if (ep->refilters != refilters) offload = 0;
+            udp_frame_to(&from, UF_PASS, offload ? F_OFFLOAD : 0, f->id, &to, data, len);
+            LeaveCriticalSection(&g_udp_lock);
+        } else if (f->flags & F_VERDICT)
+            udp_frame_to(&from, UF_TAKEN, 0, f->id, &remote, NULL, 0);
+    }
+}
+
+/*
  * Control channel: line protocol on 127.0.0.1:EXITLAG_SHIM_PORT (default 47800), up to 8 clients,
  * all handled on the one event thread (see serve()).
  *   tcp_connect <id> <pid> <lip> <lport> <rip> <rport> <process path...>
@@ -419,10 +612,13 @@ static void fmt_sa(char *out, size_t n, const unsigned char *a)
  *          proxy if it wants the connection, unchanged if it passes. The process path is what
  *          nf_getProcessNameFromKernel(pid) returns from then on.
  *   tcp_connected <id>   /   tcp_closed <id>    -> "ok"
+ *   udp_created <id> <pid> <lip> <lport> <process path...>   /   udp_closed <id>    -> "ok"
+ *          the datagrams go over the datagram channel ("UDP endpoints" above)
  * ids are chosen by the caller (nonzero, unique while open). ExitLag then expects the proxied
  * connection to come from local port <lport>, and drops it as a zombie if <lip>:<lport> -> <rip>:<rport>
  * vanishes from the system TCP table.
- * Debug commands: memscan <text>, memdump <hexaddr> <len>, hook, spawn <windows path>.
+ * Debug commands: udp_send <id> <rip> <rport> <text> (one datagram; -> "ok pass|offload|taken <ip> <port>",
+ * replies are only logged), memscan <text>, memdump <hexaddr> <len>, hook, spawn <windows path>.
  * catalog: the app catalog (see catalog()); blocks the channel for the few seconds it scans.
  */
 /*
@@ -823,6 +1019,45 @@ static void handle_line(void *h, char *line, char *reply, size_t rn)
         shimlog("%s #%llu", closed ? "tcpClosed" : "tcpConnected", id);
         if (closed) { conn_drop(id); live_drop(id); }
         snprintf(reply, rn, "ok");
+    } else if (!strcmp(cmd, "udp_created")) {
+        unsigned long pid; char lip[64]; unsigned lport; int off2 = 0;
+        NF_UDP_CONN_INFO info = { .ip_family = AF_INET };
+        if (sscanf(line + off, "%lu %63s %u %n", &pid, lip, &lport, &off2) < 3) {
+            snprintf(reply, rn, "err syntax");
+            return;
+        }
+        if (g_udp_sock == INVALID_SOCKET) { snprintf(reply, rn, "err no datagram channel"); return; }
+        if (!parse_v4(lip, lport, info.localAddress)) { snprintf(reply, rn, "err address"); return; }
+        EnterCriticalSection(&g_udp_lock);
+        int known = udp_find(id) != NULL;
+        LeaveCriticalSection(&g_udp_lock);
+        if (known) { snprintf(reply, rn, "err id in use"); return; }
+        info.processId = pid;
+        if (line[off + off2]) proc_set(pid, line + off + off2);
+        udp_create(h, id, &info);
+        shimlog("udpCreated #%llu pid=%lu %s:%u", id, pid, lip, lport);
+        snprintf(reply, rn, "ok");
+    } else if (!strcmp(cmd, "udp_closed")) {
+        udp_close(h, id);
+        shimlog("udpClosed #%llu", id);
+        snprintf(reply, rn, "ok");
+    } else if (!strcmp(cmd, "udp_send")) {
+        char rip[64], to_s[80]; unsigned rport; int off2 = 0, offload;
+        unsigned char ra[28];
+        struct sockaddr_in remote, to;
+        if (sscanf(line + off, "%63s %u %n", rip, &rport, &off2) < 2 || !parse_v4(rip, rport, ra)) {
+            snprintf(reply, rn, "err syntax");
+            return;
+        }
+        EnterCriticalSection(&g_udp_lock);
+        int known = udp_find(id) != NULL;
+        LeaveCriticalSection(&g_udp_lock);
+        if (!known) { snprintf(reply, rn, "err unknown id"); return; }
+        memcpy(&remote, ra, sizeof remote);
+        const char *text = line + off + off2;
+        int pass = udp_send(h, id, &remote, text, (int)strlen(text), &to, &offload) == UF_PASS;
+        fmt_sa(to_s, sizeof to_s, (const unsigned char *)(pass ? &to : &remote));
+        snprintf(reply, rn, "ok %s %s", !pass ? "taken" : offload ? "offload" : "pass", to_s);
     } else {
         snprintf(reply, rn, "err unknown command");
     }
@@ -892,14 +1127,28 @@ static void serve(void *h)
     }
     g_listen = ls;
     for (int i = 0; i < MAX_CLIENTS; i++) g_cl[i].s = INVALID_SOCKET;
+    SOCKET us = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    u_long nonblock = 1;
+    int bufsize = 4 << 20;
+    if (us == INVALID_SOCKET || bind(us, (struct sockaddr *)&sa, sizeof sa) || ioctlsocket(us, FIONBIO, &nonblock)) {
+        shimlog("datagram channel: cannot bind 127.0.0.1:%u (error %d); UDP is not routed", port, WSAGetLastError());
+        if (us != INVALID_SOCKET) closesocket(us);
+        us = INVALID_SOCKET;
+    } else {
+        setsockopt(us, SOL_SOCKET, SO_RCVBUF, (const char *)&bufsize, sizeof bufsize);
+        setsockopt(us, SOL_SOCKET, SO_SNDBUF, (const char *)&bufsize, sizeof bufsize);
+    }
+    g_udp_sock = us;
     shimlog("control: listening on 127.0.0.1:%u", port);
     for (;;) {
         fd_set rd;
         FD_ZERO(&rd);
         FD_SET(ls, &rd);
+        if (us != INVALID_SOCKET) FD_SET(us, &rd);
         for (int i = 0; i < MAX_CLIENTS; i++)
             if (g_cl[i].s != INVALID_SOCKET) FD_SET(g_cl[i].s, &rd);
         if (select(0, &rd, NULL, NULL, NULL) == SOCKET_ERROR) break; /* listener closed by nf_free */
+        if (us != INVALID_SOCKET && FD_ISSET(us, &rd)) udp_read(h);
         if (FD_ISSET(ls, &rd)) {
             SOCKET c = accept(ls, NULL, NULL);
             if (c == INVALID_SOCKET) break;
@@ -921,6 +1170,11 @@ static void serve(void *h)
     }
     for (int i = 0; i < MAX_CLIENTS; i++)
         if (g_cl[i].s != INVALID_SOCKET) closesocket(g_cl[i].s);
+    g_udp_sock = INVALID_SOCKET;
+    if (us != INVALID_SOCKET) closesocket(us);
+    EnterCriticalSection(&g_udp_lock); /* the handler is going away: a later nf_init starts afresh */
+    memset(g_udp, 0, sizeof g_udp);
+    LeaveCriticalSection(&g_udp_lock);
 }
 
 /* Real NFSDK runs event-dispatch threads and announces each via threadStart()/threadEnd(). */
@@ -1046,37 +1300,71 @@ BOOL shim_nf_getProcessNameFromKernel(DWORD pid, wchar_t *buf, DWORD len)
     return FALSE;
 }
 
-/* ---- UDP ---- */
+/* ---- UDP (what ExitLag does with an endpoint; "UDP endpoints" above) ---- */
 
+/* the udpSend call in progress is for this endpoint, on this thread */
+static int in_udp_send(ENDPOINT_ID id)
+{
+    return g_send.id == id && g_send.thread == GetCurrentThreadId();
+}
+
+/* "send this to the server": how ExitLag passes a datagram */
 NF_STATUS shim_nf_udpPostSend(ENDPOINT_ID id, const unsigned char *remote, const char *data, int len, void *opts)
 {
-    (void)remote; (void)data; (void)opts;
-    shimlog("nf_udpPostSend(id=%llu, len=%d)", id, len);
+    (void)opts;
+    const struct sockaddr_in *to = (const void *)remote;
+    if (to->sin_family != AF_INET) return NF_STATUS_SUCCESS;
+    if (in_udp_send(id) && data == g_send.data) { /* udp_send() reports it, once the offload is known */
+        g_send.posted = 1;
+        g_send.to = *to;
+    } else
+        udp_frame_ep(UF_PASS, 0, id, to, data, len);
     return NF_STATUS_SUCCESS;
 }
 
+/* "deliver this to the game, as coming from `remote`": a reply from ExitLag's relay */
 NF_STATUS shim_nf_udpPostReceive(ENDPOINT_ID id, const unsigned char *remote, const char *data, int len, void *opts)
 {
-    (void)remote; (void)data; (void)opts;
-    shimlog("nf_udpPostReceive(id=%llu, len=%d)", id, len);
+    (void)opts;
+    const struct sockaddr_in *from = (const void *)remote;
+    if (from->sin_family != AF_INET) return NF_STATUS_SUCCESS;
+    if (!udp_frame_ep(UF_RECV, 0, id, from, data, len)) { /* closed meanwhile, or created by the debug commands */
+        char s[80];
+        fmt_sa(s, sizeof s, remote);
+        shimlog("nf_udpPostReceive(#%llu, from %s, %d bytes): nobody to deliver to", id, s, len);
+    }
     return NF_STATUS_SUCCESS;
 }
 
+/* called for every endpoint when ExitLag's rules or routes change: earlier offloads are void */
 NF_STATUS shim_nf_udpEnableFiltering(ENDPOINT_ID id)
 {
-    shimlog("nf_udpEnableFiltering(id=%llu)", id);
+    EnterCriticalSection(&g_udp_lock);
+    struct udp_ep *ep = udp_find(id);
+    if (ep) {
+        ep->refilters++;
+        if (ep->peer.sin_port) udp_frame_to(&ep->peer, UF_REFILTER, 0, id, NULL, NULL, 0);
+    }
+    LeaveCriticalSection(&g_udp_lock);
     return NF_STATUS_SUCCESS;
 }
 
+/* ExitLag does not want the endpoint at all (it does not know it) */
 NF_STATUS shim_nf_udpDisableFiltering(ENDPOINT_ID id)
 {
-    shimlog("nf_udpDisableFiltering(id=%llu)", id);
+    if (in_udp_send(id)) g_send.offload = 1;
+    shimlog("nf_udpDisableFiltering(#%llu)", id);
     return NF_STATUS_SUCCESS;
 }
 
+/* "let this endpoint's traffic with one remote address bypass me", right after passing a datagram to
+   it. The rule: { ip[16], port (network order), action = 1 }. */
 NF_STATUS shim_nf_udpAddRemoteAddrRule(ENDPOINT_ID id, void *rule)
 {
-    shimlog("nf_udpAddRemoteAddrRule(id=%llu, rule=%p)", id, rule);
+    const unsigned char *r = rule;
+    if (in_udp_send(id) && g_send.posted) g_send.offload = 1;
+    else shimlog("nf_udpAddRemoteAddrRule(#%llu, %u.%u.%u.%u %u) outside udpSend: ignored", id, r[0], r[1], r[2], r[3],
+                 ntohs_(*(const unsigned short *)(r + 16)));
     return NF_STATUS_SUCCESS;
 }
 
@@ -1133,7 +1421,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
     if (reason == DLL_PROCESS_ATTACH) {
         InitializeCriticalSection(&g_lock);
         InitializeCriticalSection(&g_live_lock);
-        shimlog("loaded (stage 2: control channel)");
+        InitializeCriticalSection(&g_udp_lock);
+        shimlog("loaded (control channel, TCP + UDP)");
         fix_exports("iphlpapi.dll", k_iphlpapi_fixes, sizeof k_iphlpapi_fixes / sizeof *k_iphlpapi_fixes);
         fix_exports("powrprof.dll", k_powrprof_fixes, sizeof k_powrprof_fixes / sizeof *k_powrprof_fixes);
     }

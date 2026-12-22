@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# exitlag-run: start a game so that all its connections are routed through ExitLag.
+#
+#   exitlag-run <game id> [--] <command> [arguments...]
+#
+# Steam launch options (absolute path unless exitlag-run is on Steam's PATH):
+#   /path/to/exitlag-linux/exitlag-run counter-strike-2 -- %command%
+# In Lutris and Heroic, set it as the command prefix / wrapper command. The id comes from
+#   python3 -I redirector/exitlag-redirect.py --list "counter"
+#
+# The command and everything it starts run in a cgroup of their own below exitlaggame.slice (a scope
+# of your systemd user manager), which is how the redirector recognizes them. ExitLag has to run
+# (./launch.sh) before the game connects; without it, connections go direct. The game always
+# starts: when the cgroup cannot be made, it runs without ExitLag and this says so.
+set -u
+
+id=${1:-}
+if [[ ! $id =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+  sed -n '2,14p' "$0" >&2
+  exit 2
+fi
+shift
+[[ ${1:-} == -- ]] && shift
+(($#)) || { echo "exitlag-run: no command given" >&2; exit 2; }
+
+# Steam's own libraries and overlay (LD_*) are for the game, not for systemd-run
+clean=(env) game=()
+for v in LD_LIBRARY_PATH LD_PRELOAD; do
+  if [[ -n ${!v+set} ]]; then clean+=(-u "$v") game+=("$v=${!v}"); fi
+done
+if ((${#game[@]})); then game=(env "${game[@]}"); fi
+
+PATH=$PATH:/run/current-system/sw/bin:/usr/bin:/bin
+scope=("${clean[@]}" systemd-run --user --scope --quiet --collect --slice=exitlaggame.slice)
+# systemd-run replaces itself with the command, so a failure must show before that
+if "${scope[@]}" -- true 2>/dev/null; then
+  exec "${scope[@]}" --unit="exitlaggame-$id-$$" -- ${game[@]+"${game[@]}"} "$@"
+fi
+echo "exitlag-run: no scope from the systemd user manager: starting without ExitLag" >&2
+exec "$@"
