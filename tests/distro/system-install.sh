@@ -94,6 +94,12 @@ ok "a game started with exitlag-run is captured on any port, alice's other progr
 [[ $(udp_as alice 40000 exitlag-run dota-2 -- printf '%s|' 'a$HOME' '${X}y' '$$') == 'a$HOME|${X}y|$$|python3|'* ]] ||
   fail "exitlag-run changed the game's arguments"
 ok "exitlag-run leaves the game's arguments alone"
+# Steam's launch wrapper and container make a scope of their own when these say so
+# shellcheck disable=SC2016  # literal on purpose
+[[ $(udp_as alice 40000 env STEAM_LAUNCH_WRAPPER_SCOPE=1 PRESSURE_VESSEL_SYSTEMD_SCOPE=1 exitlag-run dota-2 -- \
+     sh -c 'echo "$STEAM_LAUNCH_WRAPPER_SCOPE$PRESSURE_VESSEL_SYSTEMD_SCOPE"') == 00 ]] ||
+  fail "Steam may move the game out of exitlag-run's scope"
+ok "Steam is kept from moving the game to another scope"
 # ExitLag itself uses any port towards its relays: its slice is never captured, by port either
 [[ $(udp_as alice 27015 systemd-run --user --scope -q --slice=exitlagclient.slice --) == "server:hi 203.0.113.1 27015" ]] ||
   fail "UDP from ExitLag's slice broke"

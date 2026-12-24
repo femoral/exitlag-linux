@@ -272,7 +272,9 @@ class Launched:
         gid = self.ids.get(cgroup)
         if gid is not None and gid not in self.games:
             try:
-                self.games[gid] = make_game(gid, self.catalog[gid])
+                # typed by hand in a launch option: "Warframe" will do for warframe
+                key = gid if gid in self.catalog else next((k for k in self.catalog if k.lower() == gid.lower()), gid)
+                self.games[gid] = make_game(key, self.catalog[key])
             except (KeyError, ValueError) as e:
                 log.warning("exitlag-run %s: no valid game with this id (%s); its connections go direct", gid, e)
                 self.games[gid] = None
