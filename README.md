@@ -208,14 +208,16 @@ Done. From now on, [Using it](#using-it) is all you need.
 
 ## Using it
 
-1. Start ExitLag with `./launch.sh` (it starts the redirector as well).
+1. Start ExitLag with `./launch.sh`, always: it starts the redirector as well, and without that nothing
+   is routed.
 2. Start your game as usual, e.g. from Steam (games other than Path of Exile 2: see
    [Configure a game](#configure-a-game) once).
 3. When you are done, quit ExitLag from its tray icon (right-click → Exit), press Ctrl-C in its
    terminal, or run `./launch.sh --kill`. The redirector stops with it, and its rules are removed.
 
 **Is it working?** Each connection the redirector handles (for UDP, each server) is logged as `via exitlag` (relayed) or
-`via direct` (ExitLag passed it, or isn't running):
+`via direct` (ExitLag passed it, or isn't running). Some `via direct` lines are normal: ExitLag's own
+rules leave part of most games' traffic alone, such as Warframe's UDP to ports 4950–4999.
 
 ```sh
 journalctl -fu exitlag-redirect -o cat     # with the system service from step 4
@@ -238,9 +240,21 @@ they are; GNOME needs the "AppIndicator and KStatusNotifierItem Support" extensi
 speak StatusNotifierItem (waybar, quickshell, …) need a bridge such as KDE's `xembedsniproxy` or
 `snixembed`. Without a tray, Wine shows a small floating window instead.
 
-**Updating exitlag-linux:** download the new release (or `git pull`), then run step 4 again so
-the system service gets the new redirector, with your `--games` if you chose others than `poe2`
-(it does not remember them). ExitLag's own updater is turned off.
+**Updating exitlag-linux:** quit ExitLag, then unpack the new release over your existing folder. That
+keeps `state/`, with ExitLag and your sign-in; a new folder would start without them.
+
+```sh
+./launch.sh --kill
+tar -xzf exitlag-linux-<version>.tar.gz --strip-components=1 -C /path/to/your/exitlag-linux
+shim/apply.sh                          # the new shim, into ExitLag
+sudo redirector/system-install.sh      # the new redirector, if you use the system service (step 4)
+./launch.sh
+```
+
+Give `system-install.sh` your `--games` and `--games-file` again if you used them; it does not remember
+them. With a git clone, `git pull` and `shim/build.sh` take the place of unpacking. On NixOS, update the
+flake input instead of running `system-install.sh`. Changes to `redirector/games.json` are overwritten:
+keep your own entries in [a separate file](#add-a-game). ExitLag's own updater is turned off.
 
 **Updating ExitLag:** each exitlag-linux release supports one ExitLag version, because the shim
 must carry that version's driver numbers:
@@ -277,9 +291,18 @@ programs are not touched. In Steam, open the game's Properties → General → L
 /path/to/exitlag-linux/exitlag-run dota-2 -- %command%
 ```
 
-In Lutris and Heroic, set `/path/to/exitlag-linux/exitlag-run dota-2 --` as the game's command prefix
-(wrapper command). In a terminal: `exitlag-run dota-2 -- ./game`. After step 4 of the install, and on
-NixOS with the module, `exitlag-run` is also on the `PATH`.
+In launchers with a setting for a wrapper or command prefix (Lutris, Heroic, Nightcap for Roblox), enter
+`/path/to/exitlag-linux/exitlag-run dota-2 --` there. In a terminal: `exitlag-run dota-2 -- ./game`.
+After step 4 of the install, and on NixOS with the module, `exitlag-run` is also on the `PATH`; an
+application started from the desktop may not see `~/.local/bin`, so use the full path if in doubt.
+
+- **No entry of your own is needed** for a game `--list` shows, nor any ports.
+- Upper and lower case do not matter in the id here (they do in `--games`).
+- Native Linux and macOS builds of a game work too: ExitLag is told the name of the Windows program.
+- If the launcher itself starts the game, wrap the game, or close the launcher completely and start it
+  through `exitlag-run`. A launcher that is already running would start the game outside of it.
+
+To check, while the game runs: `systemd-cgls --user-unit exitlaggame.slice` has to list its processes.
 
 Start ExitLag (`./launch.sh`) before the game connects. Without ExitLag, the game runs as usual, direct.
 This needs systemd; the Flatpak version of Steam, whose sandbox cannot reach it, is untested.
@@ -300,6 +323,7 @@ On NixOS: `services.exitlag-redirect.games = [ "poe2" "mygame" ];`.
 - **All your programs' connections to these ports are captured**, and two selected games must not
   share ports. Voice chat uses random high UDP ports, for example; if a game's range catches it, use
   `exitlag-run` for that game instead.
+- **Do not select ports such as 443 this way:** that takes all your web traffic, as this game's.
 - A `note` in the list says what of a game this way does not route, e.g. `only exitlag-run routes its
   UDP`.
 
@@ -313,13 +337,15 @@ On NixOS: `services.exitlag-redirect.games = [ "poe2" "mygame" ];`.
   | `mabinogi` | Mabinogi | 8000–9000 except 8080, 8443, 8888; 11000–11100 |
 
 - [`redirector/games-catalog.json`](redirector/games-catalog.json): generated from ExitLag's game
-  catalog. Untested one by one; please report what works.
+  catalog. Untested one by one; please report what works. Reported so far, with `exitlag-run`: Warframe
+  (Steam) and Roblox (Nightcap).
 
 ### Add a game
 
-Add an entry to `redirector/games.json`, or keep your own entries in a separate file (same format)
-and pass it with `EXITLAG_GAMES_FILE=/path/to/my-games.json` or
-`sudo redirector/system-install.sh --games-file /path/to/my-games.json`:
+Only for a game that `--list` does not show: an entry of your own replaces the one that is there. Keep
+your entries in a file of your own and pass it with `EXITLAG_GAMES_FILE=/path/to/my-games.json` or
+`sudo redirector/system-install.sh --games-file /path/to/my-games.json` (run it again after a change,
+then restart ExitLag):
 
 ```json
 {
@@ -336,7 +362,7 @@ and pass it with `EXITLAG_GAMES_FILE=/path/to/my-games.json` or
 | Field | Meaning |
 |---|---|
 | `name` | Display name, for you. |
-| `exe` | The game's process as ExitLag knows it. Only the file name matters (`MyGame.exe`), and it must be one ExitLag lists for that game. |
+| `exe` | The game's **Windows** program as ExitLag knows it, not where the game is on your disk. Only the file name matters (`MyGame.exe`), and it must be one ExitLag lists for that game; with any other, ExitLag relays nothing. Backslashes are doubled (`\\`). |
 | `tcp`, `udp` | Optional: the server ports ExitLag relays for the game, for capture by port. Without both, start the game with `exitlag-run`. |
 | `dest` | Optional: by port, only capture connections to this IPv4 range. |
 | `app`, `note` | Optional, for you: ExitLag's app id, and what of the game is not routed by port (in generated entries). |
@@ -435,9 +461,9 @@ The service does not start at boot; `./launch.sh` starts and stops it with ExitL
 | Black or garbled ExitLag window | `./launch.sh --software` |
 | "ExitLag is already running in this prefix" | `./launch.sh --kill` |
 | Asked for the sudo password at every start | Run [Install, step 4](#4-let-the-redirector-start-without-a-password-recommended). |
-| Connections show `via direct` | Enable the game in ExitLag, and make sure you are signed in. |
+| All connections show `via direct` | Enable the game in ExitLag, and make sure you are signed in. If you added an entry for the game yourself, remove it: its `exe` may be wrong ([Add a game](#add-a-game)). |
 | ExitLag stops at start with "Wrong DLL present", or `client.log` says `Nfsdk bad driver version` | Your ExitLag version and the exitlag-linux release do not match ([Updating ExitLag](#using-it)): update exitlag-linux, or install the ExitLag version it supports. |
-| No connections show up at all | Start the game with [`exitlag-run`](#configure-a-game), after ExitLag. By port: the game uses other ports than its entry, or it is not selected. |
+| No connections show up at all | 1. `systemctl is-active exitlag-redirect` must say `active`; if not, quit ExitLag and start it with `./launch.sh`. 2. Start the game with [`exitlag-run`](#configure-a-game), after ExitLag. 3. `systemd-cgls --user-unit exitlaggame.slice` must list the game; if not, its launcher starts it outside `exitlag-run`. By port: the game uses other ports than its entry, or it is not selected. |
 | `exitlag-run: no scope from the systemd user manager` | The game runs without ExitLag: there is no systemd user session, or the game's launcher is in a sandbox that hides it (Flatpak). |
 | `shim: err unknown command (UDP goes direct …)` | The installed shim is older than the redirector: `shim/apply.sh`, then restart ExitLag. |
 | Sign-in with e-mail fails at the captcha | Use Google or Discord. |
