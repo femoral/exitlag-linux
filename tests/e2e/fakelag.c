@@ -11,7 +11,7 @@
  *   TCP to other ports        pass
  * Relays are kept as ExitLag keeps them: one per local port and server, answering to the endpoint that
  * opened it for as long as it lives, whichever endpoint sends. udpClosed only detaches it, and a
- * detached relay drops its replies.
+ * detached relay drops its replies (ExitLag does so for some apps, and closes the relays of others).
  * Prints one line per event.
  */
 #include <winsock2.h>

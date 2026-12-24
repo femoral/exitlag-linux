@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # End-to-end test of the capture without ExitLag, root or an account: the real rules, redirector and
 # shim, with fakelag.exe (under Wine) in ExitLag's place, in a private user + network namespace.
-# Nothing outside it is touched; the only trace is an empty exitlaggame.slice of your user manager.
+# Nothing outside it is touched; the only trace is an empty exitlaggame.slice and
+# exitlagclient.slice of your user manager.
 #
 #   tests/e2e/run.sh        a bit over a minute; ends on ALL-PASSED
 #

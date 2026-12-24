@@ -22,7 +22,7 @@
 #                                                      your password when launch.sh starts it)
 # The unit is not enabled at boot. Its start step installs the nftables table and a routing rule
 # (root, rules.sh), the redirector itself runs as a dynamic user whose only privilege is CAP_NET_RAW
-# (to answer the games' UDP from the servers' addresses), and stopping removes the rules.
+# (TPROXY, and raw packets for the games' UDP in both directions), and stopping removes the rules.
 set -euo pipefail
 
 UNIT=exitlag-redirect.service
@@ -106,7 +106,7 @@ Restart=on-failure
 RestartSec=2
 
 DynamicUser=yes
-# UDP: TPROXY, and answers to the games from the servers' addresses
+# TPROXY, and raw packets for the games' UDP in both directions
 CapabilityBoundingSet=CAP_NET_RAW
 AmbientCapabilities=CAP_NET_RAW
 LimitNOFILE=4096

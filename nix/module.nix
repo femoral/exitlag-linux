@@ -3,8 +3,8 @@
 # The unit is not started at boot. ./launch.sh starts it with ExitLag and stops it when ExitLag exits;
 # `user` may do both without a password (polkit). The nftables table and a routing rule are installed
 # by the unit's privileged ExecStartPre (redirector/rules.sh) and removed on stop; the redirector itself
-# runs as a dynamic user, outside the rules' uid match, with CAP_NET_RAW only (to answer the games'
-# UDP from the servers' addresses).
+# runs as a dynamic user, outside the rules' uid match, with CAP_NET_RAW only (TPROXY, and
+# raw packets for the games' UDP in both directions).
 {
   config,
   lib,
@@ -130,7 +130,7 @@ in
         RestartSec = 2;
 
         DynamicUser = true;
-        CapabilityBoundingSet = "CAP_NET_RAW"; # UDP: TPROXY, answers from the servers' addresses
+        CapabilityBoundingSet = "CAP_NET_RAW"; # TPROXY, and raw packets for the games' UDP in both directions
         AmbientCapabilities = "CAP_NET_RAW";
         LimitNOFILE = 4096;
         NoNewPrivileges = true;

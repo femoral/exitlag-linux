@@ -5,8 +5,9 @@
 #   rules.sh apply <nft> <ip> <user> <python> <redirector and its arguments...>
 #   rules.sh remove <nft> <ip>
 #
-# nftables: the table exitlag_redirect, printed by exitlag-redirect.py --print-nft. If the kernel or
-# nft refuses the per-process rules, the ones by port are installed alone.
+# nftables: the table exitlag_redirect, printed by exitlag-redirect.py --print-nft. If the
+# kernel, nft or ip refuses any of it, only the TCP capture by port is installed: no UDP, nothing by
+# process.
 # Routing: datagrams the table marks go to lo, where TPROXY picks them up. If something else drops
 # this rule (systemd-networkd removes foreign ones when it restarts), games' UDP simply goes direct.
 # wg-quick, for a tunnel that takes all traffic, drops whatever is addressed to the tunnel's address

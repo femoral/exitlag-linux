@@ -26,7 +26,8 @@ the shim follows the newest build only (one per release). User-facing setup: `RE
   `catalog` command lists it; `redirector/gen-games.py` turns it into `games-catalog.json`.
 - **announce**: `tcp_connect` / `tcp_connected` / `tcp_closed`, `udp_created` / `udp_closed` to the
   shim, i.e. what the real driver would report.
-- **offload**: ExitLag passed a UDP server for good; the game talks to it without us.
+- **offload**: ExitLag passed a UDP server for good: the redirector sends to it without the shim, and
+  once the server has answered, the game talks to it without us.
 - **proxify / pass**: ExitLag's per-connection verdict, logged as `[TCP] … -> proxify|pass` in
   `state/home/client.log` (its full debug log).
 - **zombie check**: ExitLag closing relays whose original connection it cannot see; the shim lists
@@ -64,9 +65,9 @@ the shim follows the newest build only (one per release). User-facing setup: `RE
    `state/home/client.log` has no `Closing zombie connection`. Then with `--udp` (Mabinogi enabled in
    ExitLag). *Done when* it prints `PASS`.
 4. `scripts/headless.sh stop`.
-5. When `nix/module.nix` or the rule generation changed: the VM test (command in
+5. When `nix/module.nix`, `exitlag-run` or the rules (`rules.sh`, `--print-nft`) changed: the VM test (command in
    `nix/vm-test.nix`). *Done when* the build succeeds.
-6. When the deps, sandbox, build or system install changed: `tests/distro/run.sh build`,
+6. When the deps, sandbox, build, system install or `exitlag-run` changed: `tests/distro/run.sh build`,
    `system-install`, and `fresh-install vendor/SetupExitLag-*.exe` (each needs podman). *Done when*
    each ends on `ALL-PASSED` or lists only system DLL imports. Also shellcheck (command in
    `.github/workflows/ci.yml`).

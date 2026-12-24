@@ -75,7 +75,7 @@ process, whatever the number of servers it talks to.
   | Decision | Calls inside `udpSend` |
   |---|---|
   | pass | `nf_udpPostSend` with the same data (the driver sends it), then, except for DNS, `nf_udpAddRemoteAddrRule(id, {ip[16], port, 1})`: "Offload", this endpoint's traffic with that server need not come here any more |
-  | proxify | none: the data is copied to a queue (at most 1024 datagrams, 16 KiB each) that ExitLag's own threads relay |
+  | proxify | none: the data is copied to a queue (limited in datagrams and in their size) that ExitLag's own threads relay |
   | drop | none |
   | unknown endpoint | `nf_udpPostSend`, then `nf_udpDisableFiltering(id)` |
 
@@ -139,9 +139,8 @@ in a name the catalog lists.
   with the real driver. The patch is by import name, so it carries across builds. A packed build has
   no import table to patch: there the shim's DllMain points iphlpapi's `GetExtendedTcpTable` export
   at the wrapper before the unpacker resolves it (`fix_exports`).
-- **Known issue:** when the far side sends its last data together with FIN, ExitLag sometimes
-  closes the local socket before writing the last chunk (no RST; the bridge delivered everything).
-  Long-lived game connections are unaffected. Data on open connections is delivered without delay.
+- **Known issue:** the last bytes before a close can get lost ("Relay model" above). Data on open
+  connections is delivered without delay.
 
 ## Running under Wine
 
@@ -211,6 +210,7 @@ game's own included, and need more privileges below port 1024:
 not get in the way: datagrams looped over lo keep their route and skip the check.
 `redirector/rules.sh` installs and removes table, rule and route. If something else deletes the routing
 rule (systemd-networkd removes foreign ones when it restarts), games' UDP goes direct, unrouted.
+If the kernel, nft or ip refuses any of the rules, only the TCP capture by port is installed.
 
 - **Conversations that connection tracking has seen answered are left alone** (`ct state established`):
   servers ExitLag passed, peers that contacted the game first (hosting, peer to peer), and whatever was
@@ -218,9 +218,9 @@ rule (systemd-networkd removes foreign ones when it restarts), games' UDP goes d
   They stay direct until conntrack forgets them (by default after 2 minutes of silence), even if ExitLag
   starts or changes its rules meanwhile. What ExitLag relays must never look answered, so the
   redirector's replies to the game are not tracked (`udp_replies`).
-- One flow per game socket = one endpoint for ExitLag, for as long as sock_diag finds the socket ("A relay
-  stays bound…" above). If another game's socket takes the port over, the endpoint is closed and a new
-  one announced. After a restart, the redirector announces the sockets again and the shim answers with
+- One flow per game address and port = one endpoint for ExitLag. It is closed when sock_diag misses the
+  socket in two checks 10 s apart ("A relay stays bound…" above). A new socket of the same game on that
+  port keeps the endpoint; another game's closes it and announces a new one. After a restart, the redirector announces the sockets again and the shim answers with
   the endpoint it already has.
 - **wg-quick**, for a tunnel that takes all traffic, installs a rule that drops packets addressed to the
   tunnel's address which do not come out of the tunnel, and that includes ours, looped over lo.
@@ -229,7 +229,8 @@ rule (systemd-networkd removes foreign ones when it restarts), games' UDP goes d
 - Datagrams go to the shim over a datagram channel (UDP on the control channel's port, frames
   described in `shim/nfapi/nfapi.c`, "UDP endpoints"). The shim sees from the calls ExitLag makes inside
   `udpSend` whether it passed the datagram, and hands it back for the redirector to send. Once
-  ExitLag offloads a server, the redirector talks to it without the shim.
+  ExitLag offloads a server, the redirector sends to it without the shim, until the server's first answer
+  ends the capture of that conversation.
 - Cost of the detour, local round trip in `tests/e2e` (median): 0.05 ms without capture and
   once passed, 0.4 ms through the shim under Wine and back.
 - IPv4 only: a game's IPv6 traffic is not captured.
@@ -241,8 +242,9 @@ Protocol: comment block "Control channel" in `shim/nfapi/nfapi.c`.
 
 **Game definitions:** `redirector/games.json` (checked by hand, wins on equal ids) and
 `redirector/games-catalog.json` (generated from the catalog). An entry without `tcp` and `udp` can only
-be captured by process: its rules proxify every port of the process, or a huge range, and by port that
-would hand all of the user's traffic to ExitLag as that game.
+be captured by process: its rules proxify every port of the process or more than 2000 (by port, that would
+hand all of the user's traffic to ExitLag as that game), only common ports such as 443, or only certain
+hosts.
 
 ## The app catalog and its rule scripts
 
