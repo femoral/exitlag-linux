@@ -182,8 +182,8 @@ Sandbox, display and URL bridge are described at the top of `scripts/common.sh`.
   networks and DNS stay out: ExitLag passes them anyway.
   Steam can undo this: its `steam-launch-wrapper` (part of `%command%`, so started by `exitlag-run`) and
   its container (pressure-vessel) each move the game to `app.slice/app-steam-app<id>-<pid>.scope` when
-  `STEAM_LAUNCH_WRAPPER_SCOPE` or `PRESSURE_VESSEL_SYSTEMD_SCOPE` is 1 (off by default), or the wrapper
-  gets `--scope`. `exitlag-run` turns all of these off. To check a running game:
+  `STEAM_LAUNCH_WRAPPER_SCOPE` or `PRESSURE_VESSEL_SYSTEMD_SCOPE` is 1, or the wrapper gets `--scope`. The
+  Steam client sets the first to 1 for every game. `exitlag-run` turns all of these off. To check a running game:
   `cat /proc/<pid>/cgroup` must name `exitlaggame.slice`.
 - **By port:** the ports of the games selected with `--games`, for all of the user's programs. The
   redirector picks the first selected game whose ports match.
