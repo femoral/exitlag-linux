@@ -266,6 +266,7 @@ must carry that version's driver numbers:
 
 | exitlag-linux | ExitLag |
 |---|---|
+| v0.3.0 | 5.25.0 |
 | v0.2.0 | 5.25.0 |
 | v0.1.0 | 5.24.0 |
 
