@@ -43,7 +43,9 @@ The shim runs inside ExitLag.exe, so it can observe ExitLag from the inside. Com
 - `tcp_connect` with made-up tuples tests the decision path without the redirector: ExitLag logs its
   verdict (`[TCP] … -> proxify|pass`). The remote must be a **public** address (one of the game's
   servers): private and documentation ranges pass as `<no-app>` before ExitLag looks at the app.
-  Close each test with `tcp_closed <id>`.
+  Close each test with `tcp_closed <id>`. UDP likewise: `udp_created <id> <pid> <ip> <port> <path>`,
+  `udp_send <id> <public ip> <port> <text>` (answers `ok pass|offload|taken …`; replies are only
+  logged), `udp_closed <id>`.
 - `catalog`: every app's id, category, name and rule script, one JSON line each (what
   `redirector/gen-games.py` reads). Language: `docs/internals.md`, "The app catalog".
 - `memscan "DEFINE {"` finds the catalog's per-app **rule scripts** in memory (UTF-16), for every app,

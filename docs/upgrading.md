@@ -27,8 +27,8 @@ Record findings in a new `docs/versions/<version>.md` as you go, structured like
    neighbours. Commit the regenerated `nfapi.def`: fresh clones build from it. A packed ExitLag.exe
    (5.25 on) hides its imports: `--update-def` says so and keeps `nfapi.def`; run `shim/build.sh`
    instead, and in step 4 "Wrong DLL present" means an import is missing (`docs/internals.md`,
-   "Running under Wine").
-   *Done when* the build passes and `apply.sh` reports "shims installed".
+   "Running under Wine"). Run `tests/e2e/run.sh` before `apply.sh`.
+   *Done when* the build passes, the test ends on `ALL-PASSED` and `apply.sh` reports "shims installed".
 
 4. **Start.** `scripts/headless.sh start`.
    *Done when* it prints "ready" and `state/home/client.log` contains `Nfsdk driver version`,
@@ -56,7 +56,8 @@ Record findings in a new `docs/versions/<version>.md` as you go, structured like
    state/catalog.txt` and `python3 -I redirector/gen-games.py state/catalog.txt
    redirector/games-catalog.json`. `catalog` relies on the App record layout; if it lists no apps,
    find a record next to a known game's name (`memscan`, `memdump`) and update the offsets.
-   *Done when* each game's `tcp` and `udp` cover its proxify rules' ports (updated if they changed), the
+   *Done when* each game's `tcp` and `udp` cover its proxify rules' ports (updated if they changed), except
+   common web ports (`COMMON_PORTS` in `gen-games.py`) and protocols the game does not use; the
    regenerated `games-catalog.json` has about as many games as before, and the new version doc lists
    the rules and the catalog counts.
 

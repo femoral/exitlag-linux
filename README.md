@@ -130,9 +130,11 @@ sudo apt install bubblewrap nftables iproute2 python3 gcc-mingw-w64-x86-64
 <details>
 <summary><b>NixOS, or any distribution with Nix</b></summary>
 
-Nothing to install: when `nix` is available, the scripts fetch pinned, tested versions of Wine and
-the other tools themselves. On NixOS, also see [NixOS and the Nix flake](#nixos-and-the-nix-flake)
-for step 4.
+Install `bubblewrap` and `python3` (NixOS:
+`environment.systemPackages = [ pkgs.bubblewrap pkgs.python3 ];`), and enable the Nix features
+`nix-command` and `flakes`. The scripts fetch pinned, tested versions of Wine and the other tools
+themselves. On NixOS, see [NixOS and the Nix flake](#nixos-and-the-nix-flake) for step 4; elsewhere, step 4
+also needs your distribution's `nftables` and `iproute2`.
 
 </details>
 
@@ -241,20 +243,23 @@ speak StatusNotifierItem (waybar, quickshell, …) need a bridge such as KDE's `
 `snixembed`. Without a tray, Wine shows a small floating window instead.
 
 **Updating exitlag-linux:** quit ExitLag, then unpack the new release over your existing folder. That
-keeps `state/`, with ExitLag and your sign-in; a new folder would start without them.
+keeps `state/`, with ExitLag and your sign-in; a new folder would start without them. If you added
+entries to `redirector/games.json`, first move them to [a file of your own](#add-a-game): the update
+overwrites it.
 
 ```sh
+cd /path/to/your/exitlag-linux
 ./launch.sh --kill
-tar -xzf exitlag-linux-<version>.tar.gz --strip-components=1 -C /path/to/your/exitlag-linux
+tar -xzf ~/Downloads/exitlag-linux-<version>.tar.gz --strip-components=1
 shim/apply.sh                          # the new shim, into ExitLag
 sudo redirector/system-install.sh      # the new redirector, if you use the system service (step 4)
 ./launch.sh
 ```
 
 Give `system-install.sh` your `--games` and `--games-file` again if you used them; it does not remember
-them. With a git clone, `git pull` and `shim/build.sh` take the place of unpacking. On NixOS, update the
-flake input instead of running `system-install.sh`. Changes to `redirector/games.json` are overwritten:
-keep your own entries in [a separate file](#add-a-game). ExitLag's own updater is turned off.
+them. With a git clone, `git pull` and `shim/build.sh` take the place of unpacking. On NixOS, set the
+flake input to the same version and rebuild, instead of running `system-install.sh`. ExitLag's own
+updater is turned off.
 
 **Updating ExitLag:** each exitlag-linux release supports one ExitLag version, because the shim
 must carry that version's driver numbers:
@@ -293,8 +298,8 @@ programs are not touched. In Steam, open the game's Properties → General → L
 
 In launchers with a setting for a wrapper or command prefix (Lutris, Heroic, Nightcap for Roblox), enter
 `/path/to/exitlag-linux/exitlag-run dota-2 --` there. In a terminal: `exitlag-run dota-2 -- ./game`.
-After step 4 of the install, and on NixOS with the module, `exitlag-run` is also on the `PATH`; an
-application started from the desktop may not see `~/.local/bin`, so use the full path if in doubt.
+After step 4 of the install, and on NixOS with the module, `exitlag-run` is also on the `PATH`;
+an application may have a different `PATH`, so use the full path if in doubt.
 
 - **No entry of your own is needed** for a game `--list` shows, nor any ports.
 - Upper and lower case do not matter in the id here (they do in `--games`).
@@ -315,7 +320,7 @@ default. To select other or several games, give their ids:
 
 ```sh
 EXITLAG_GAMES=poe2,mygame ./launch.sh                    # without the system service
-sudo redirector/system-install.sh --games poe2,mygame    # with it (run again to change)
+sudo redirector/system-install.sh --games poe2,mygame    # with it (run again to change, then restart ExitLag)
 ```
 
 On NixOS: `services.exitlag-redirect.games = [ "poe2" "mygame" ];`.
@@ -380,6 +385,7 @@ Limits:
   routed; the redirector's log says so. Start such a VPN before ExitLag, not after: its rules would
   otherwise cut the games' connections off.
 - A UDP conversation that began without ExitLag stays direct until the game reconnects.
+- If systemd-networkd restarts while you play, games' UDP may go direct: restart ExitLag.
 
 ## Build from source
 
@@ -419,7 +425,8 @@ The flake provides a NixOS module that does what `redirector/system-install.sh` 
 1. Add the input to your system flake:
 
    ```nix
-   inputs.exitlag-linux.url = "github:femoral/exitlag-linux";
+   # the version of the release you use (install step 2): the redirector and the shim belong together
+   inputs.exitlag-linux.url = "github:femoral/exitlag-linux/<version>";
    ```
 
 2. Import the module and enable it, e.g. in your `configuration.nix` (with `inputs` passed in
@@ -440,8 +447,7 @@ The flake provides a NixOS module that does what `redirector/system-install.sh` 
    ```
 
 3. Rebuild: `sudo nixos-rebuild switch --flake .#<your host>`.
-4. Follow [Install](#install) steps 2, 3 and 5 (skip step 1: with Nix the scripts bring their own
-   Wine; skip step 4: the module replaces it).
+4. Follow [Install](#install) steps 1 (only its NixOS entry), 2, 3 and 5. The module replaces step 4.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -458,12 +464,13 @@ The service does not start at boot; `./launch.sh` starts and stops it with ExitL
 |---|---|
 | `wine: command not found`, or a warning that Wine is older than 11 | Install Wine 11 or newer ([Install, step 1](#1-install-the-dependencies)). |
 | The install waits at "It was not possible to install the NDIS driver" | Click **OK**; it is expected. |
+| `bwrap: setting up uid map: Permission denied` (Ubuntu 24.04) | Ubuntu blocks the sandbox until its own AppArmor profile for `bwrap` is enabled: `sudo apt install apparmor-profiles && sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/ && sudo systemctl reload apparmor`. Not tested by us yet; please report. |
 | Black or garbled ExitLag window | `./launch.sh --software` |
 | "ExitLag is already running in this prefix" | `./launch.sh --kill` |
 | Asked for the sudo password at every start | Run [Install, step 4](#4-let-the-redirector-start-without-a-password-recommended). |
-| All connections show `via direct` | Enable the game in ExitLag, and make sure you are signed in. If you added an entry for the game yourself, remove it: its `exe` may be wrong ([Add a game](#add-a-game)). |
+| All connections show `via direct` | Enable the game in ExitLag, and make sure you are signed in. If you added an entry for the game yourself, remove it: its `exe` may be wrong ([Add a game](#add-a-game)). If the log says `no valid game with this id`, correct the id after `exitlag-run` (`--list` shows it). |
 | ExitLag stops at start with "Wrong DLL present", or `client.log` says `Nfsdk bad driver version` | Your ExitLag version and the exitlag-linux release do not match ([Updating ExitLag](#using-it)): update exitlag-linux, or install the ExitLag version it supports. |
-| No connections show up at all | 1. `systemctl is-active exitlag-redirect` must say `active`; if not, quit ExitLag and start it with `./launch.sh`. 2. Start the game with [`exitlag-run`](#configure-a-game), after ExitLag. 3. `systemd-cgls --user-unit exitlaggame.slice` must list the game; if not, its launcher starts it outside `exitlag-run`. By port: the game uses other ports than its entry, or it is not selected. |
+| No connections show up at all | 1. The redirector must run: with the system service (step 4), `systemctl is-active exitlag-redirect` says `active`; without it, `./launch.sh`'s terminal shows `redirect: … listening on …`. If not, quit ExitLag and start it with `./launch.sh`. 2. Start the game with [`exitlag-run`](#configure-a-game), after ExitLag. 3. `systemd-cgls --user-unit exitlaggame.slice` must list the game; if not, its launcher starts it outside `exitlag-run`. By port: the game uses other ports than its entry, or it is not selected. |
 | `exitlag-run: no scope from the systemd user manager` | The game runs without ExitLag: there is no systemd user session, or the game's launcher is in a sandbox that hides it (Flatpak). |
 | `shim: err unknown command (UDP goes direct …)` | The installed shim is older than the redirector: `shim/apply.sh`, then restart ExitLag. |
 | Sign-in with e-mail fails at the captcha | Use Google or Discord. |
@@ -475,9 +482,12 @@ Please report problems with this launcher [here](https://github.com/femoral/exit
 
 ## Uninstall
 
+First remove `exitlag-run` from your games' launch options and launcher settings: those games would no
+longer start. Then:
+
 ```sh
 ./launch.sh --kill                              # if ExitLag is running
-sudo redirector/system-install.sh --uninstall   # the system service and polkit rule
+sudo redirector/system-install.sh --uninstall   # the system service, its polkit rule and exitlag-run
 ```
 
 Then delete the `exitlag-linux` directory. Its `state/` holds the Wine prefix with ExitLag and your
@@ -490,10 +500,11 @@ session. On NixOS, remove the module from your configuration instead of the seco
   SSH keys and `/run` are hidden. It uses your network connection, which it needs.
 - Links ExitLag opens (sign-in) go to your normal browser; only `http(s)` links are passed on.
 - Root is used for one thing: adding and removing the nftables table and one routing rule. The redirector
-  itself runs as a system user whose only privilege is `CAP_NET_RAW`, needed to answer a game's UDP
-  from its server's address (system service), or under sudo (without it). The system service runs
+  itself runs as a system user whose only privilege is `CAP_NET_RAW`, needed to take in and pass
+  on games' UDP under its original addresses (system service), or under sudo (without it). The system service runs
   a root-owned copy in `/usr/local/lib/exitlag-linux`, never files from your checkout.
-- While ExitLag runs, the shim listens on `127.0.0.1:47800` (TCP and UDP); local programs can talk to it.
+- While ExitLag runs, the shim listens on `127.0.0.1:47800` (TCP and UDP) and the redirector on
+  `127.0.0.1:47801` (TCP) and `47802` (UDP); local programs can talk to them.
 - `state/` contains your ExitLag session and logs with your e-mail address. Do not share it
   unredacted.
 

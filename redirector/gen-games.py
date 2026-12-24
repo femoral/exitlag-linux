@@ -7,7 +7,7 @@ Input: the shim's `catalog` reply, one `app {json}` line per app (id, category, 
 Output: one entry per game that ExitLag relays anything of, keyed by an id made from its name.
 Entries already in games.json (hand-checked, matched by their "app" number) are left out.
 
-From a game's rule script (language in docs/internals.md, "App rule scripts"):
+From a game's rule script (language in docs/internals.md, "The app catalog and its rule scripts"):
   exe       a process name from `DEFINE { game: … }`: the first that is no wildcard and not Steam or a
             browser if there is one (a wildcard `*` is dropped: it matches empty). ExitLag applies the
             same rules to every name in the list.
