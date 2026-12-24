@@ -23,12 +23,16 @@ shift
 [[ ${1:-} == -- ]] && shift
 (($#)) || { echo "exitlag-run: no command given" >&2; exit 2; }
 
+# Steam's launch wrapper and its container can move the game into a scope of their own, out of ours and
+# so out of ExitLag's reach, when these are 1 or with the wrapper's --scope
+game=(STEAM_LAUNCH_WRAPPER_SCOPE=0 PRESSURE_VESSEL_SYSTEMD_SCOPE=0)
+if [[ $1 == */steam-launch-wrapper && ${2:-} == --scope ]]; then set -- "$1" "${@:3}"; fi
+
 # Steam's own libraries and overlay (LD_*) are for the game, not for systemd-run
-clean=(env) game=()
+clean=(env)
 for v in LD_LIBRARY_PATH LD_PRELOAD; do
   if [[ -n ${!v+set} ]]; then clean+=(-u "$v") game+=("$v=${!v}"); fi
 done
-if ((${#game[@]})); then game=(env "${game[@]}"); fi
 
 PATH=$PATH:/run/current-system/sw/bin:/usr/bin:/bin
 scope=("${clean[@]}" systemd-run --user --scope --quiet --collect --slice=exitlaggame.slice)
@@ -37,7 +41,7 @@ scope=("${clean[@]}" systemd-run --user --scope --quiet --collect --slice=exitla
 if "${scope[@]}" --expand-environment=no -- true 2>/dev/null; then scope+=(--expand-environment=no); fi
 # systemd-run replaces itself with the command, so a failure must show before that
 if "${scope[@]}" -- true 2>/dev/null; then
-  exec "${scope[@]}" --unit="exitlaggame-$id-$$" -- ${game[@]+"${game[@]}"} "$@"
+  exec "${scope[@]}" --unit="exitlaggame-$id-$$" -- env "${game[@]}" "$@"
 fi
 echo "exitlag-run: no scope from the systemd user manager: starting without ExitLag" >&2
 exec "$@"

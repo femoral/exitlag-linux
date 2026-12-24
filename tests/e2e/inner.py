@@ -234,6 +234,8 @@ for d in (b"reset", b"x", b"x"): s.sendto(d, (S1, 40002)); time.sleep(0.1)
     out = game("exitlaggame-dota-2-3.scope",
                's = socket.create_connection((S1, 50001), 5); s.sendall(b"t"); print(s.recv(100).decode())')
     check("TCP through ExitLag's local proxy, from the game's port", out == "relay:t", out + lag()[-300:])
+    out = game("exitlaggame-Dota-2-3.scope", 's = udp(); print(ask(s, S1, 27015, "case"))')
+    check("a game id in other case", out == "relay:case", out + log()[-300:])
     out = game("exitlaggame-no-such-game-9.scope", 's = udp(); print(ask(s, S1, 27015, "u"))')
     check("unknown game id: direct, with a warning", out == "server:u" and "no-such-game" in log(), out)
     # ---- endpoints live as long as the game's socket
