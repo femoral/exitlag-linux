@@ -88,5 +88,5 @@ Behaviour in the real game only the user can confirm; ask them to play and repor
 
 ## Direction
 
-Next: reports of catalog games in play (UDP and `exitlag-run` above all), then publication once ExitLag
-agrees.
+Next: more reports of catalog games in play (list in `docs/versions/5.25.0.md`), then publication once
+ExitLag agrees.
