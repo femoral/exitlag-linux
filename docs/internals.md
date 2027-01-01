@@ -9,7 +9,7 @@ file needs updating.
 | Binary | Role |
 |---|---|
 | `ExitLag.exe` | Qt 6 Quick GUI **and** the capture layer: the only module importing `nfapi.dll` / `ndisapi.dll`. Decides per connection whether to proxify it. |
-| `libexitlag.dll` | Relay engine (boost.asio, OpenSSL, Winsock). No driver access. Exports full MSVC C++ symbols (`BridgePool`, `FinalServer`, `API::set_multibridge_routes`, …). |
+| `libexitlag.dll` | Relay engine (boost.asio, OpenSSL, Winsock). No driver access. Exports full MSVC C++ symbols (`BridgePool`, `FinalServer`, `API::set_multibridge_routes`, …). From 5.25 on the engine is linked into ExitLag.exe and the DLL is an unused, older copy: good for names, not for facts. |
 | `nfapi.dll` + `nfextlag.sys` | NetFilter SDK (commercial, netfiltersdk.com), driver renamed. ExitLag's "WFP" packet-redirection method. **Replaced by the shim.** |
 | `ndisapi.dll` + `ndextlag.sys` | Windows Packet Filter (NDISAPI), the "NDIS" method. Unused here: its driver fails to install under Wine, so ExitLag falls back to NFSDK. |
 | `ExitLagPmService.exe` | FPS overlay / hardware telemetry. Not networking. |
@@ -27,6 +27,15 @@ a local proxy inside ExitLag.exe; libexitlag carries the byte stream over severa
 (multipath) to a **final server** near the game server, which opens the real connection. Loss on the
 long haul is repaired between bridges and final server, so it never stalls the game's own TCP
 retransmit timer. That is the "smoother inventory" effect.
+
+**Bridges are TCP or UDP, whatever the game's protocol.** "TCP routes" and "UDP routes" under a game's
+Advanced settings say how many of each carry its *TCP* connections (`tcp_connection__tcp_routes` /
+`…__udp_routes` in `storage.db`; most games default to 2 TCP). Over UDP bridges only, data is split into small packets.
+With at least one TCP bridge it is not: what one read returns (up to 32 KiB) is one packet, sent over
+every bridge, on the UDP ones as one datagram. The servers do the same, and what exceeds ExitLag's
+receive buffer (16 KiB) is logged as `Received packet from UDP-socket … is incomplete or/and corrupted` and
+arrives over the TCP bridge instead. Harmless in itself, but see `WSAEMSGSIZE` in "Running under Wine".
+The first connection after a start can still use the default routes.
 
 When the server sends its last bytes and closes at once, ExitLag sometimes acts on the close
 (`DS sent TCP FIN`, `Close: DS and app sent TCP FIN`) before the data that arrives on another bridge
@@ -149,6 +158,7 @@ Sandbox, display and URL bridge are described at the top of `scripts/common.sh`.
 | Symptom | Cause | Handling |
 |---|---|---|
 | "An Error has ocurred while loading imports. Wrong DLL present." and no `client.log` (5.25 on) | Themida's unpacker resolves every import by name and stops at one Wine does not export: `iphlpapi` `GetOwnerModuleFrom{Tcp,Udp,Tcp6,Udp6}Entry`, `InitializeIpInterfaceEntry`, `SetIpInterfaceEntry`, `{Get,Set,Free}InterfaceDnsSettings`, `ResolveIpNetEntry2`; `powrprof` `PowerWriteDCValueIndex`, `PowerWriteFriendlyName`, `PowerDuplicateScheme` (Wine's loader just stubs these for an unpacked exe) | the shim (loaded first: the exe's stub import table names `nfapi.dll`) adds them to those DLLs' export tables in its DllMain, as stubs failing with `ERROR_NOT_SUPPORTED` (`fix_exports`). A function Wine does have is left alone. A new one: compare Wine's exports with the last unpacked build's imports (5.24), or ExitLag's later imports, and add it to the shim's table |
+| ExitLag crashes seconds after a game's TCP connection starts, last lines `… is incomplete or/and corrupted` and `Cannot send packet: More data available`; only with TCP *and* UDP routes, not every time | Wine reports an overlapped socket call twice when a datagram is too big for the buffer and already there: the call fails with `WSAEMSGSIZE` *and* its completion is queued (`STATUS_BUFFER_OVERFLOW` is a warning, not an error, for wineserver). boost.asio then completes an operation that is gone, or the one that reuses its memory. Wine 11.0, and master in 2026-12 | the shim redirects `WSARecv`, `WSARecvFrom`, `WSASend` and `WSASendTo` in ws2_32's export table and turns that failure into "pending" (`once` in `shim/nfapi/nfapi.c`; checked by `tests/e2e`) |
 | X error "BadValue … MIT-SHM … X_ShmPutImage", ExitLag exits right after start (5.25 on) | Wine's window surfaces use SysV shared memory; the sandbox has its own IPC namespace, so its segment ids mean other segments (or none) to the X server | test display: Xvfb without MIT-SHM (`scripts/headless.sh`). Not seen so far on a desktop session; if it shows up there, sharing the host's IPC namespace (as Flatpak does for X11 apps) is the usual fix |
 | Window frozen ("Logging in… 0%", "Looking for updates… 0%") while `client.log` shows progress | Qt Quick's default Direct3D 11 RHI stops presenting under wined3d | `QSG_RHI_BACKEND=opengl`, `launch.sh` default |
 | Update check never finishes | (likely the same freeze) | `--skip-update`; upgrades go through `install.sh` |

@@ -104,6 +104,9 @@ def fakelag():
     p = start([wine, "fakelag.exe"], "fakelag.log", cwd=work, env={**os.environ, "WINEDEBUG": "-all"})
     check("the shim is up in the fake ExitLag", wait_for("fakelag.log", "control: listening", 40),
           (work / "fakelag.log").read_text(errors="replace")[-800:])
+    check("an overlapped receive that truncates a datagram completes once",
+          "reported: 1 waiting, 1 later" in (work / "fakelag.log").read_text(errors="replace"),
+          (work / "fakelag.log").read_text(errors="replace")[:800])
     return p
 
 

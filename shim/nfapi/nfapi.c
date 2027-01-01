@@ -269,7 +269,8 @@ static void hook_tcp_table(void)
  * the packed exe's (stub) import table, so its DllMain runs before the unpacker: fix_exports()
  * rebuilds the export table of each DLL below, adding the names it lacks (pointing at a stub that
  * fails with ERROR_NOT_SUPPORTED; a function Wine has is left alone) and redirecting GetExtendedTcpTable
- * to the zombie-check wrapper above (a packed exe has no import table for hook_tcp_table to patch).
+ * to the zombie-check wrapper above (a packed exe has no import table for hook_tcp_table to patch) and
+ * four socket calls to the wrappers below.
  * The export table is rebuilt in memory allocated just above the DLL's image (RVAs are 32-bit);
  * no code bytes are changed.
  */
@@ -294,6 +295,58 @@ static const struct export_fix k_powrprof_fixes[] = {
     { "PowerDuplicateScheme", (void *)not_supported, NULL },
     { "PowerWriteDCValueIndex", (void *)not_supported, NULL },
     { "PowerWriteFriendlyName", (void *)not_supported, NULL },
+};
+
+/*
+ * Overlapped socket calls that Wine reports twice. A datagram too big for the receive buffer (or to be
+ * sent) is a warning status for Wine: when the call finds that out at once, it fails with WSAEMSGSIZE
+ * *and* queues the completion. On Windows, and for ExitLag's boost.asio, a call that fails has no
+ * completion: asio finishes the operation, reuses its memory for the next one, and the second report then
+ * completes that one, still under way. ExitLag crashes. It happens when a TCP connection goes over TCP and
+ * UDP bridges at once: packets are not split then, and can be larger than its receive buffer.
+ * So say "pending", and leave the report to the completion. The OVERLAPPED must not be touched here: it may
+ * be gone already. (Still so in Wine 11 and its master branch of 2026-12.)
+ */
+static int once(int rc, const void *ov)
+{
+    if (rc && ov && WSAGetLastError() == WSAEMSGSIZE) WSASetLastError(WSA_IO_PENDING);
+    return rc;
+}
+
+static __typeof__(WSARecv) *o_WSARecv;
+static __typeof__(WSARecvFrom) *o_WSARecvFrom;
+static __typeof__(WSASend) *o_WSASend;
+static __typeof__(WSASendTo) *o_WSASendTo;
+
+static int WINAPI w_WSARecv(SOCKET s, LPWSABUF b, DWORD n, LPDWORD got, LPDWORD flags, LPWSAOVERLAPPED ov,
+                            LPWSAOVERLAPPED_COMPLETION_ROUTINE cr)
+{
+    return once(o_WSARecv(s, b, n, got, flags, ov, cr), ov);
+}
+
+static int WINAPI w_WSARecvFrom(SOCKET s, LPWSABUF b, DWORD n, LPDWORD got, LPDWORD flags, struct sockaddr *from,
+                                LPINT fromlen, LPWSAOVERLAPPED ov, LPWSAOVERLAPPED_COMPLETION_ROUTINE cr)
+{
+    return once(o_WSARecvFrom(s, b, n, got, flags, from, fromlen, ov, cr), ov);
+}
+
+static int WINAPI w_WSASend(SOCKET s, LPWSABUF b, DWORD n, LPDWORD sent, DWORD flags, LPWSAOVERLAPPED ov,
+                            LPWSAOVERLAPPED_COMPLETION_ROUTINE cr)
+{
+    return once(o_WSASend(s, b, n, sent, flags, ov, cr), ov);
+}
+
+static int WINAPI w_WSASendTo(SOCKET s, LPWSABUF b, DWORD n, LPDWORD sent, DWORD flags, const struct sockaddr *to,
+                              int tolen, LPWSAOVERLAPPED ov, LPWSAOVERLAPPED_COMPLETION_ROUTINE cr)
+{
+    return once(o_WSASendTo(s, b, n, sent, flags, to, tolen, ov, cr), ov);
+}
+
+static const struct export_fix k_ws2_32_fixes[] = {
+    { "WSARecv", (void *)w_WSARecv, (void **)&o_WSARecv },
+    { "WSARecvFrom", (void *)w_WSARecvFrom, (void **)&o_WSARecvFrom },
+    { "WSASend", (void *)w_WSASend, (void **)&o_WSASend },
+    { "WSASendTo", (void *)w_WSASendTo, (void **)&o_WSASendTo },
 };
 
 static unsigned char *g_exp_base; /* qsort context for name_cmp */
@@ -1446,6 +1499,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         shimlog("loaded (control channel, TCP + UDP)");
         fix_exports("iphlpapi.dll", k_iphlpapi_fixes, sizeof k_iphlpapi_fixes / sizeof *k_iphlpapi_fixes);
         fix_exports("powrprof.dll", k_powrprof_fixes, sizeof k_powrprof_fixes / sizeof *k_powrprof_fixes);
+        fix_exports("ws2_32.dll", k_ws2_32_fixes, sizeof k_ws2_32_fixes / sizeof *k_ws2_32_fixes);
     }
     return TRUE;
 }

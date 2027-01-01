@@ -138,6 +138,40 @@ static void udp_send(void *self, ID id, const unsigned char *remote, const char 
     if (len == 5 && !memcmp(buf, "reset", 5)) enable_filtering(id);
 }
 
+/* A datagram too big for the buffer of an overlapped receive, with the datagram already there or still to
+ * come: how often is the operation reported (as failed at once, or through the completion port)? */
+static int reports(int waiting)
+{
+    int (WINAPI *receive)(SOCKET, WSABUF *, DWORD, DWORD *, DWORD *, OVERLAPPED *, void *) =
+        (void *)GetProcAddress(GetModuleHandleA("ws2_32.dll"), "WSARecv"); /* as ExitLag's unpacker finds it */
+    SOCKET in = socket(AF_INET, SOCK_DGRAM, 0), out = socket(AF_INET, SOCK_DGRAM, 0);
+    struct sockaddr_in a = { .sin_family = AF_INET };
+    int n = sizeof a, count = 0;
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    bind(in, (struct sockaddr *)&a, sizeof a);
+    getsockname(in, (struct sockaddr *)&a, &n);
+    connect(out, (struct sockaddr *)&a, sizeof a);
+    HANDLE port = CreateIoCompletionPort((HANDLE)in, NULL, 1, 1);
+    char data[3000] = "", buf[1000];
+    WSABUF b = { sizeof buf, buf };
+    DWORD got = 0, flags = 0;
+    OVERLAPPED ov = { 0 }, *done;
+    ULONG_PTR key;
+    if (waiting) { send(out, data, sizeof data, 0); Sleep(100); }
+    if (receive(in, &b, 1, &got, &flags, &ov, NULL) && WSAGetLastError() != WSA_IO_PENDING) count++;
+    if (!waiting) send(out, data, sizeof data, 0);
+    for (;;) {
+        done = NULL;
+        GetQueuedCompletionStatus(port, &got, &key, &done, 500);
+        if (!done) break;
+        count++;
+    }
+    closesocket(in);
+    closesocket(out);
+    CloseHandle(port);
+    return count;
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -162,6 +196,7 @@ int main(void)
     WSADATA wsa;
     WSAStartup(MAKEWORD(2, 2), &wsa);
     CloseHandle(CreateThread(NULL, 0, tcp_proxy, NULL, 0, NULL));
+    printf("truncated receive reported: %d waiting, %d later\n", reports(1), reports(0));
     static void *handler[1] = { vtable };
     init("nfextlag", handler);
     printf("fakelag ready\n");
